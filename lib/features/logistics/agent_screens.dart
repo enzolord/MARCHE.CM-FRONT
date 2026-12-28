@@ -129,10 +129,6 @@ class HandoverScreen extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, i) {
                 final o = lots[i];
-                Mission? m;
-                for (final x in state.missions) {
-                  if (x.order == o) m = x;
-                }
                 final t = o.transporter;
                 return Card(
                   child: Padding(
@@ -153,12 +149,12 @@ class HandoverScreen extends StatelessWidget {
                         ]),
                         const SizedBox(height: 10),
                         Text(t == null ? 'Transporteur : en attente d’attribution' : 'Transporteur : ${t.displayName}', style: const TextStyle(fontSize: 13)),
-                        if (m != null && t != null) ...[
+                        if (t != null) ...[
                           const SizedBox(height: 8),
                           FilledButton.icon(
                             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(42)),
                             onPressed: () {
-                              state.startMission(m!);
+                              state.handOver(o);
                               toast(context, 'Lot remis à ${t.displayName}');
                             },
                             icon: const Icon(Icons.qr_code_scanner, size: 18),

@@ -844,6 +844,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// L'agent remet le lot contrôlé au transporteur (scan de l'étiquette).
+  void handOver(Order order) {
+    if (api != null) {
+      _remote((a) => a.post('/collecte/commandes/${order.id}/remise'));
+      return;
+    }
+    for (final m in missions) {
+      if (m.order == order) startMission(m);
+    }
+  }
+
   /// Le transporteur saisit le code donné par le transformateur.
   /// Retourne false si le code est faux.
   bool finishMission(Mission m, String code) {
