@@ -26,7 +26,7 @@ class OperatorHome extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Pilotage'),
-            Text('Pilote Missolé → Douala', style: TextStyle(fontSize: 13, color: AppColors.muted, fontWeight: FontWeight.w400)),
+            Text('Pilote Missolé – Douala', style: TextStyle(fontSize: 13, color: AppColors.muted, fontWeight: FontWeight.w400)),
           ],
         ),
         actions: const [TopActions()],
@@ -90,7 +90,7 @@ class OperatorHome extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 leading: Icon(r.kind.icon, color: AppColors.green),
-                title: Text('${r.buyer.code} → ${r.producer.code} · ${r.offer.product.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                title: Text('${r.buyer.code} / ${r.producer.code} · ${r.offer.product.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 subtitle: Text(r.summary, maxLines: 2, overflow: TextOverflow.ellipsis),
                 trailing: Pill(r.status.label, color: r.status.color),
               ),
@@ -189,7 +189,7 @@ class _MissionTile extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${o.lotNumber ?? o.shortId} · ${qty(o.weighedKg ?? o.quantity)} ${o.product.unit}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text('Missolé → ${mission.dropoff}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                  Text('Missolé – ${mission.dropoff}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                 ]),
               ),
               Text(fcfa(mission.fee), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.green)),
@@ -218,6 +218,9 @@ class _MissionTile extends StatelessWidget {
     );
   }
 }
+
+final _compact = OutlinedButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 8));
+final _compactFilled = FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 8));
 
 /// Litiges : décision sur la base de la pesée et des photos de Missolé.
 class DisputesScreen extends StatelessWidget {
@@ -265,12 +268,14 @@ class DisputesScreen extends StatelessWidget {
                           style: const TextStyle(fontSize: 13),
                         ),
                         const SizedBox(height: 12),
+                        const Text('Part versée au producteur (le reste est remboursé au transformateur) :', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                        const SizedBox(height: 6),
                         Row(children: [
-                          Expanded(child: OutlinedButton(onPressed: () => _decide(context, state, o, 0), child: const Text('Rembourser'))),
+                          Expanded(child: OutlinedButton(style: _compact, onPressed: () => _decide(context, state, o, 0), child: const Text('0 %'))),
                           const SizedBox(width: 8),
-                          Expanded(child: OutlinedButton(onPressed: () => _decide(context, state, o, 0.9), child: const Text('Partager 90/10'))),
+                          Expanded(child: OutlinedButton(style: _compact, onPressed: () => _decide(context, state, o, 0.9), child: const Text('90 %'))),
                           const SizedBox(width: 8),
-                          Expanded(child: FilledButton(onPressed: () => _decide(context, state, o, 1), child: const Text('Verser'))),
+                          Expanded(child: FilledButton(style: _compactFilled, onPressed: () => _decide(context, state, o, 1), child: const Text('100 %'))),
                         ]),
                       ],
                     ),

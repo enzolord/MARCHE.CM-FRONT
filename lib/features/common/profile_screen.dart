@@ -114,7 +114,7 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Center(child: Text('MARCHE.CM v0.2.0 · pilote Missolé → Douala', style: TextStyle(color: AppColors.muted, fontSize: 12))),
+          const Center(child: Text('MARCHE.CM v0.2.0 · pilote Missolé – Douala', style: TextStyle(color: AppColors.muted, fontSize: 12))),
         ],
       ),
     );

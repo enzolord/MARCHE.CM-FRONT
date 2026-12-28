@@ -138,7 +138,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   AmountRow('Marchandise', fcfa(goods), hint: 'Versée intégralement au producteur'),
                   AmountRow('Commission MARCHE.CM (${(rate * 100).round()} %)', fcfa(commission), hint: state.proSubscriber ? 'Tarif Pro' : 'Contrôle qualité, séquestre et suivi inclus'),
-                  if (_delivery) AmountRow('Livraison Missolé → Douala', fcfa(delivery), hint: 'Transporteur partenaire vérifié'),
+                  if (_delivery) AmountRow('Livraison Missolé – Douala', fcfa(delivery), hint: 'Transporteur partenaire vérifié'),
                   const Divider(height: 24),
                   AmountRow('Total à payer', fcfa(total), bold: true),
                 ],

@@ -59,7 +59,7 @@ class BuyerHome extends StatelessWidget {
                   children: [
                     Icon(Icons.search, color: AppColors.muted),
                     SizedBox(width: 10),
-                    Expanded(child: Text('Tomates, maïs, cacao…', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.muted, fontSize: 15))),
+                    Expanded(child: Text('Manioc, huile de palme, plantain…', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.muted, fontSize: 15))),
                   ],
                 ),
               ),

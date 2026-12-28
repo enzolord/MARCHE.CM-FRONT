@@ -189,7 +189,7 @@ class MockData {
         AppNotification(title: 'Commandez avant 18 h', body: 'Les commandes pour ${dayLabel(next)} ferment la veille à 18 h.', at: _ago(hours: 8), icon: Icons.schedule, read: true),
       ],
       Role.transporteur: [
-        AppNotification(title: 'Nouvelle mission', body: 'Missolé → Douala (Bassa), 200 kg, 5 500 FCFA.', at: _ago(hours: 1), icon: Icons.route, color: AppColors.flash),
+        AppNotification(title: 'Nouvelle mission', body: 'Missolé – Douala (Bassa), 200 kg, 5 500 FCFA.', at: _ago(hours: 1), icon: Icons.route, color: AppColors.flash),
       ],
       Role.agent: [
         AppNotification(title: 'Dépôts attendus', body: '${dayLabel(next)} : 2 lots annoncés.', at: _ago(hours: 2), icon: Icons.warehouse),
