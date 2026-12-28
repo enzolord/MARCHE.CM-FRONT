@@ -33,7 +33,7 @@ class _RoleScreenState extends State<RoleScreen> {
                   const SizedBox(height: 6),
                   const Text('Choisissez votre profil. Il adapte l’application à votre activité.', style: TextStyle(color: AppColors.muted)),
                   const SizedBox(height: 20),
-                  for (final r in Role.values)
+                  for (final r in Role.signup)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _RoleTile(role: r, selected: _role == r, onTap: () => setState(() => _role = r)),

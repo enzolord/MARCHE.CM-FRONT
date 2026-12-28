@@ -19,7 +19,7 @@ class _DemandFormScreenState extends State<DemandFormScreen> {
   final _form = GlobalKey<FormState>();
   final _quantity = TextEditingController();
   final _price = TextEditingController();
-  Product _product = Catalog.tomate;
+  Product _product = Catalog.manioc;
   Grade? _grade;
   late String _region;
   DateTime _deadline = DateTime.now().add(const Duration(days: 7));

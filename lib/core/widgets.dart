@@ -42,7 +42,7 @@ class UserAvatar extends StatelessWidget {
       Role.producteur || Role.cooperative => AppColors.green,
       Role.transformateur => AppColors.blue,
       Role.transporteur => AppColors.flash,
-      Role.agent => AppColors.muted,
+      Role.agent || Role.operateur => AppColors.muted,
     };
     return CircleAvatar(
       radius: radius,
@@ -53,6 +53,43 @@ class UserAvatar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Avatar de la partie d'en face : un pictogramme, jamais d'initiales,
+/// pour ne rien révéler de son identité.
+class AnonAvatar extends StatelessWidget {
+  const AnonAvatar(this.user, {super.key, this.radius = 20});
+
+  final AppUser user;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final seller = user.role.sells;
+    final color = seller ? AppColors.green : AppColors.blue;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: color.withValues(alpha: 0.15),
+      child: Icon(seller ? Icons.agriculture : Icons.factory, color: color, size: radius),
+    );
+  }
+}
+
+/// Mention « identité protégée par MARCHE.CM ».
+class ProtectedNote extends StatelessWidget {
+  const ProtectedNote({super.key, this.text = 'Identité et coordonnées protégées par MARCHE.CM'});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.shield_outlined, size: 14, color: AppColors.green),
+          const SizedBox(width: 4),
+          Flexible(child: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w600))),
+        ],
+      );
 }
 
 class Pill extends StatelessWidget {

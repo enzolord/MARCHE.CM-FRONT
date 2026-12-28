@@ -51,7 +51,7 @@ class ContractsScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('${qty(c.quantity)} ${c.product.unit} de ${c.product.name.toLowerCase()}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                              Text(state.me == c.producer ? 'Avec ${c.buyer.displayName}' : 'Avec ${c.producer.displayName}', style: const TextStyle(color: AppColors.muted)),
+                              Text(state.me == c.producer ? 'Avec ${c.buyer.publicName}' : 'Avec ${c.producer.publicName}', style: const TextStyle(color: AppColors.muted)),
                             ],
                           ),
                         ),
@@ -84,7 +84,7 @@ class ContractsScreen extends StatelessWidget {
   }
 
   Future<void> _propose(BuildContext context, AppState state) async {
-    var product = Catalog.tomate;
+    var product = Catalog.manioc;
     var buyer = state.data.transformateur;
     final q = TextEditingController();
     final p = TextEditingController();
@@ -113,7 +113,7 @@ class ContractsScreen extends StatelessWidget {
                 decoration: const InputDecoration(labelText: 'Transformateur'),
                 items: [
                   for (final u in [state.data.transformateur, state.data.transformateur2, state.data.transformateur3])
-                    DropdownMenuItem(value: u, child: Text(u.displayName)),
+                    DropdownMenuItem(value: u, child: Text(u.publicName)),
                 ],
                 onChanged: (v) => setSheet(() => buyer = v ?? buyer),
               ),
@@ -140,6 +140,6 @@ class ContractsScreen extends StatelessWidget {
     });
     if (ok != true || quantity == null || price == null || quantity <= 0 || price <= 0) return;
     state.proposeContract(product: product, quantity: quantity, price: price.round(), harvest: DateTime.now().add(const Duration(days: 90)), buyer: buyer);
-    if (context.mounted) toast(context, 'Proposition envoyée à ${buyer.displayName}');
+    if (context.mounted) toast(context, 'Proposition envoyée à ${buyer.publicName}');
   }
 }

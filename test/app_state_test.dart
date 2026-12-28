@@ -8,15 +8,15 @@ void main() {
     final start = DateTime(2026, 11, 18, 8);
     final lot = FlashLot(
       id: 't',
-      product: Catalog.tomate,
-      producer: AppUser(id: 'p', name: 'Test', phone: '677000000', role: Role.producteur, city: 'Foumbot', region: 'Ouest'),
+      product: Catalog.manioc,
+      producer: AppUser(id: 'p', code: 'P-0001', name: 'Test', phone: '677000000', role: Role.producteur, city: 'Missolé I', region: 'Littoral'),
       quantity: 100,
       initialPrice: 300,
       floorPrice: 150,
       start: start,
       end: start.add(const Duration(hours: 48)),
       condition: '',
-      city: 'Foumbot',
+      city: 'Missolé I',
       distanceKm: 10,
     );
 
@@ -62,18 +62,68 @@ void main() {
 
   test('le score de mise en relation favorise les offres proches et moins chères', () {
     final state = AppState();
-    final demand = state.demands.firstWhere((d) => d.product.id == 'tomate');
-    final offer = state.offers.firstWhere((o) => o.product.id == 'tomate');
+    final demand = state.demands.firstWhere((d) => d.product.id == 'manioc');
+    final offer = state.offers.firstWhere((o) => o.product.id == 'manioc');
     final score = state.matchScore(offer, demand);
     expect(score, inInclusiveRange(1, 100));
-    expect(state.matchScore(state.offers.firstWhere((o) => o.product.id == 'mais'), demand), 0);
+    expect(state.matchScore(state.offers.firstWhere((o) => o.product.id == 'huile'), demand), 0);
   });
 
-  test('les numéros de téléphone sont masqués dans la messagerie', () {
-    final state = AppState()..chooseRole(Role.producteur);
-    final conversation = state.conversations.first;
-    final masked = state.sendMessage(conversation, 'Appelle-moi au 677 12 34 56');
-    expect(masked, isTrue);
-    expect(conversation.messages.last.text, isNot(contains('677')));
+  group('Modèle intermédié', () {
+    test('producteur et transformateur ne voient que des codes', () {
+      final state = AppState();
+      final order = state.orders.first;
+      expect(order.producer.publicName, isNot(contains(order.producer.name)));
+      expect(order.buyer.publicName, startsWith('Transformateur T-'));
+      expect(order.buyer.publicName, isNot(contains(order.buyer.displayName)));
+    });
+
+    test('les jours de collecte sont le mardi et le vendredi, commande la veille avant 18 h', () {
+      // Lundi 28 décembre 2026, 17 h : mardi 29 encore ouvert.
+      final days = CollectionSchedule.nextDays(DateTime(2026, 12, 28, 17));
+      expect(days.first, DateTime(2026, 12, 29));
+      expect(days.every((d) => d.weekday == DateTime.tuesday || d.weekday == DateTime.friday), isTrue);
+      // Lundi 19 h : trop tard pour mardi, on passe au vendredi.
+      expect(CollectionSchedule.next(DateTime(2026, 12, 28, 19)), DateTime(2027, 1, 1));
+    });
+
+    test('une contre-offre acceptée fixe le prix de la commande', () {
+      final state = AppState()..chooseRole(Role.transformateur);
+      final offer = state.marketOffers.first;
+      final r = state.sendRequest(offer, RequestKind.prix, price: offer.unitPrice - 10, simulateReply: false);
+      state.answerRequest(r, accept: false, counterPrice: offer.unitPrice - 5);
+      expect(r.status, RequestStatus.contreProposee);
+      state.answerCounter(r, accept: true);
+      final order = state.placeOrder(offer: offer, quantity: offer.minOrder, payment: MobileMoney.mtn, deliveryCity: 'Douala');
+      expect(order.unitPrice, offer.unitPrice - 5);
+    });
+
+    test('la livraison exige le code de réception du transformateur', () {
+      final state = AppState()..chooseRole(Role.transporteur);
+      final mission = state.missions.firstWhere((m) => m.status == MissionStatus.enCours);
+      expect(state.finishMission(mission, '000000'), isFalse);
+      expect(mission.order.status, OrderStatus.enLivraison);
+      expect(state.finishMission(mission, mission.order.deliveryCode), isTrue);
+      expect(mission.order.status, OrderStatus.livree);
+    });
+
+    test('un lot contrôlé conforme crée une mission au départ de Missolé', () {
+      final state = AppState()..chooseRole(Role.agent);
+      final order = state.orders.firstWhere((o) => o.status == OrderStatus.auPointCollecte);
+      state.recordControl(order, weightKg: order.quantity, grade: Grade.a, conforme: true);
+      final m = state.missions.firstWhere((m) => m.order == order);
+      expect(m.pickup, CollectionSchedule.shortPoint);
+      expect(state.unassignedMissions, contains(m));
+      state.switchRole(Role.operateur);
+      state.assignMission(m, state.transporters.first);
+      expect(order.transporter, state.transporters.first);
+    });
+
+    test('l’équipe MARCHE.CM tranche un litige', () {
+      final state = AppState()..chooseRole(Role.operateur);
+      final order = state.disputes.first;
+      state.resolveDispute(order, producerShare: 0);
+      expect(order.status, OrderStatus.remboursee);
+    });
   });
 }

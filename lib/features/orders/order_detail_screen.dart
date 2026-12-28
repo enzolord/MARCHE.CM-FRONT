@@ -6,7 +6,6 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
-import '../messages/chat_screen.dart';
 import 'dispute_screen.dart';
 
 /// Suivi d'une commande : frise d'états, montants, logistique et actions.
@@ -56,6 +55,19 @@ class OrderDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _EscrowBanner(order: order, asBuyer: asBuyer),
+          if (asBuyer && !s.isFinal && s != OrderStatus.livree && s != OrderStatus.enLitige) ...[
+            const SizedBox(height: 10),
+            _ReceptionCode(order: order),
+          ],
+          if (asSeller && (s == OrderStatus.payeeSequestre || s == OrderStatus.enPreparation) && order.collectionDay != null) ...[
+            const SizedBox(height: 10),
+            InfoBanner(
+              icon: Icons.warehouse,
+              color: AppColors.flash,
+              text: 'Déposez le lot au point de collecte de Missolé le ${dayLabel(order.collectionDay!)}, ${CollectionSchedule.depositHours}. L’agent le pèse et le contrôle devant vous.',
+              margin: EdgeInsets.zero,
+            ),
+          ],
           const SizedBox(height: 4),
           _Actions(order: order, asBuyer: asBuyer, asSeller: asSeller),
           const SectionTitle('Suivi', padding: EdgeInsets.fromLTRB(0, 16, 0, 8)),
@@ -92,14 +104,29 @@ class OrderDetailScreen extends StatelessWidget {
           Card(
             child: Column(
               children: [
-                ListTile(leading: const Icon(Icons.warehouse_outlined), title: const Text('Point de collecte'), subtitle: Text(order.collectionPoint)),
-                const Divider(indent: 16, endIndent: 16),
                 ListTile(
-                  leading: const Icon(Icons.local_shipping_outlined),
-                  title: Text(order.transporter == null ? 'Transporteur à attribuer' : order.transporter!.displayName),
-                  subtitle: Text(order.deliveryFee > 0 ? 'Livraison à ${order.deliveryCity}' : 'Enlèvement au point de collecte'),
-                  trailing: order.transporter == null ? null : Stars(order.transporter!.rating),
+                  leading: const Icon(Icons.warehouse_outlined),
+                  title: const Text('Point de collecte'),
+                  subtitle: Text([
+                    CollectionSchedule.shortPoint,
+                    if (order.collectionDay != null) 'jour de collecte : ${dayLabel(order.collectionDay!)}',
+                    if (order.lotNumber != null) 'étiquette ${order.lotNumber}',
+                  ].join(' · ')),
                 ),
+                const Divider(indent: 16, endIndent: 16),
+                if (asBuyer)
+                  ListTile(
+                    leading: const Icon(Icons.local_shipping_outlined),
+                    title: Text(order.transporter == null ? 'Transporteur en cours d’attribution' : order.transporter!.displayName),
+                    subtitle: Text(order.deliveryFee > 0 ? 'Livraison : ${order.deliveryAddress ?? order.deliveryCity}, ${CollectionSchedule.deliveryHours}' : 'Retrait au point de collecte de Missolé'),
+                    trailing: order.transporter == null ? null : Stars(order.transporter!.rating),
+                  )
+                else
+                  const ListTile(
+                    leading: Icon(Icons.local_shipping_outlined),
+                    title: Text('Livraison gérée par MARCHE.CM'),
+                    subtitle: Text('Vous n’avez rien à transporter au-delà du point de collecte.'),
+                  ),
               ],
             ),
           ),
@@ -107,17 +134,13 @@ class OrderDetailScreen extends StatelessWidget {
           Card(
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              leading: UserAvatar(other),
+              leading: AnonAvatar(other),
               title: Row(children: [
-                Flexible(child: Text(other.displayName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+                Flexible(child: Text(other.publicName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                 if (other.verified) ...[const SizedBox(width: 4), const VerifiedBadge()],
               ]),
-              subtitle: Text('${other.city} · numéro masqué'),
-              trailing: IconButton.filledTonal(
-                tooltip: 'Message',
-                onPressed: () => go<void>(context, ChatScreen(conversation: state.conversationWith(other, 'Commande ${order.shortId}'))),
-                icon: const Icon(Icons.chat_bubble_outline),
-              ),
+              subtitle: const Padding(padding: EdgeInsets.only(top: 4), child: ProtectedNote()),
+              trailing: Stars(other.rating),
             ),
           ),
           const SectionTitle('Montants', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
@@ -154,6 +177,38 @@ class OrderDetailScreen extends StatelessWidget {
   }
 }
 
+/// Code à donner au transporteur à la réception du lot.
+class _ReceptionCode extends StatelessWidget {
+  const _ReceptionCode({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = order.deliveryCode;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          const Icon(Icons.pin, color: AppColors.gold, size: 30),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Code de réception', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
+                Text('${c.substring(0, 3)} ${c.substring(3)}', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 4)),
+                const Text('À donner au transporteur seulement après avoir vérifié le lot.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EscrowBanner extends StatelessWidget {
   const _EscrowBanner({required this.order, required this.asBuyer});
 
@@ -168,8 +223,8 @@ class _EscrowBanner extends StatelessWidget {
       OrderStatus.cloturee => (Icons.check_circle, AppColors.green, asBuyer ? 'Commande terminée. Merci !' : '${fcfa(order.goodsAmount)} versés sur votre compte ${order.payment.label}.'),
       OrderStatus.remboursee => (Icons.undo, AppColors.muted, asBuyer ? 'Vous avez été remboursé intégralement.' : 'La commande a été annulée et l’acheteur remboursé.'),
       OrderStatus.annulee => (Icons.cancel, AppColors.muted, 'Commande annulée.'),
-      OrderStatus.enLitige => (Icons.gavel, AppColors.red, 'Litige en cours : les fonds restent gelés jusqu’à la décision de l’administrateur (48 h maximum).'),
-      OrderStatus.livree => (Icons.lock_clock, AppColors.blue, asBuyer ? 'Confirmez la réception pour libérer le paiement. Sans réponse sous 72 h, il est libéré automatiquement.' : 'Livrée. Le paiement sera libéré dès la confirmation de l’acheteur (72 h maximum).'),
+      OrderStatus.enLitige => (Icons.gavel, AppColors.red, 'Litige en cours : les fonds restent gelés jusqu’à la décision de l’équipe MARCHE.CM (48 h maximum), sur la base des photos et de la pesée de Missolé.'),
+      OrderStatus.livree => (Icons.lock_clock, AppColors.blue, asBuyer ? 'Livrée avec votre code. Confirmez la réception ou signalez un problème : sans réponse sous 24 h, le paiement est libéré.' : 'Livrée. Le paiement sera libéré à la confirmation de l’acheteur (24 h maximum).'),
       _ => (Icons.lock, AppColors.blue, asBuyer ? 'Votre paiement de ${fcfa(order.totalPaid)} est bloqué en séquestre jusqu’à la livraison.' : '${fcfa(order.goodsAmount)} sont bloqués pour vous. Ils vous seront versés à la livraison.'),
     };
     return InfoBanner(icon: icon, color: color, text: text);
@@ -217,9 +272,12 @@ class _Actions extends StatelessWidget {
     }
     if (asSeller && s == OrderStatus.enPreparation) {
       buttons.add(FilledButton.icon(
-        onPressed: () => state.declareDeposit(order),
+        onPressed: () {
+          state.receiveLot(order);
+          toast(context, 'Lot enregistré par l’agent : étiquette ${order.lotNumber}');
+        },
         icon: const Icon(Icons.warehouse),
-        label: const Text('J’ai déposé le lot au point de collecte'),
+        label: const Text('Je suis au point de collecte de Missolé'),
       ));
     }
     if (asBuyer && s == OrderStatus.livree) {
@@ -254,12 +312,15 @@ class _Actions extends StatelessWidget {
     // Étapes qui dépendent d'autres acteurs (agent, transporteur) : simulables en démo.
     final next = switch (s) {
       OrderStatus.payeeSequestre when !asSeller => ('Le producteur confirme', () => state.producerConfirm(order)),
-      OrderStatus.enPreparation when !asSeller => ('Le producteur dépose le lot', () => state.declareDeposit(order)),
+      OrderStatus.enPreparation => ('Le producteur dépose le lot à Missolé', () => state.receiveLot(order)),
       OrderStatus.auPointCollecte => ('L’agent contrôle le lot', () => state.recordControl(order, weightKg: order.quantity, grade: Grade.a, conforme: true)),
-      OrderStatus.controleeConforme => ('Le transporteur prend en charge', () => state.advance(order, OrderStatus.enLivraison, 'Prise en charge par le transporteur')),
-      OrderStatus.enLivraison => ('Le lot est livré', () => state.advance(order, OrderStatus.livree, 'Remis au transformateur')),
+      OrderStatus.controleeConforme => ('Le transporteur part de Missolé', () {
+          order.transporter ??= state.transporters.first;
+          state.advance(order, OrderStatus.enLivraison, 'Lot ${order.lotNumber ?? ''} remis à ${order.transporter!.displayName}');
+        }),
+      OrderStatus.enLivraison => ('Le transporteur saisit le code', () => state.advance(order, OrderStatus.livree, 'Code de réception vérifié')),
       OrderStatus.livree when asSeller => ('L’acheteur confirme la réception', () => state.confirmReception(order)),
-      OrderStatus.enLitige => ('L’administrateur tranche (partage)', () => state.advance(order, OrderStatus.cloturee, 'Décision : 90 % au producteur, 10 % remboursés')),
+      OrderStatus.enLitige => ('MARCHE.CM tranche (partage)', () => state.resolveDispute(order, producerShare: 0.9)),
       _ => null,
     };
     if (next != null) {

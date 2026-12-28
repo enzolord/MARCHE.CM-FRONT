@@ -29,6 +29,14 @@ String qty(num value) {
 
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
+const _days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+
+/// "vendredi 2 janv."
+String dayLabel(DateTime d) => '${_days[d.weekday - 1]} ${shortDate(d)}';
+
+/// "Ven. 2"
+String dayChip(DateTime d) => '${_days[d.weekday - 1].substring(0, 1).toUpperCase()}${_days[d.weekday - 1].substring(1, 3)}. ${d.day}';
+
 String longDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
 String time(DateTime d) =>

@@ -33,7 +33,7 @@ class _FlashFormScreenState extends State<FlashFormScreen> {
   @override
   void initState() {
     super.initState();
-    _product = widget.product ?? Catalog.tomate;
+    _product = widget.product ?? Catalog.plantain;
     _quantity = TextEditingController(text: widget.quantity == null ? '' : qty(widget.quantity!).replaceAll(' ', ''));
     final p = widget.price;
     _price = TextEditingController(text: p == null ? '' : '${(p * 0.85).round()}');

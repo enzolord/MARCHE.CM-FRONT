@@ -11,7 +11,8 @@ import '../common/profile_screen.dart';
 import '../common/wallet_screen.dart';
 import '../logistics/agent_screens.dart';
 import '../logistics/transporter_screens.dart';
-import '../messages/conversations_screen.dart';
+import '../exchanges/exchanges_screen.dart';
+import '../operator/operator_screens.dart';
 import '../orders/orders_screen.dart';
 import '../producer/my_offers_screen.dart';
 import '../producer/producer_home.dart';
@@ -61,7 +62,14 @@ class _HomeShellState extends State<HomeShell> {
           ],
         Role.agent => const [
             _Tab('Contrôles', Icons.fact_check_outlined, Icons.fact_check, AgentHome()),
+            _Tab('Remises', Icons.local_shipping_outlined, Icons.local_shipping, HandoverScreen()),
             _Tab('Historique', Icons.history, Icons.history, AgentHistoryScreen()),
+            _Tab('Plus', Icons.menu, Icons.menu, ProfileScreen()),
+          ],
+        Role.operateur => const [
+            _Tab('Pilotage', Icons.dashboard_outlined, Icons.dashboard, OperatorHome()),
+            _Tab('Missions', Icons.route_outlined, Icons.route, OperatorMissionsScreen()),
+            _Tab('Litiges', Icons.gavel_outlined, Icons.gavel, DisputesScreen()),
             _Tab('Plus', Icons.menu, Icons.menu, ProfileScreen()),
           ],
       };
@@ -107,7 +115,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-/// Icônes « messages » et « notifications » des barres de titre.
+/// Icônes « échanges » et « notifications » des barres de titre.
 class TopActions extends StatelessWidget {
   const TopActions({super.key});
 
@@ -117,11 +125,11 @@ class TopActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (state.role != Role.agent)
+        if (state.role.sells || state.role == Role.transformateur)
           IconButton(
-            tooltip: 'Messages',
-            onPressed: () => go<void>(context, const ConversationsScreen()),
-            icon: CountBadge(count: state.unreadMessages, child: const Icon(Icons.chat_bubble_outline)),
+            tooltip: 'Échanges',
+            onPressed: () => go<void>(context, const ExchangesScreen()),
+            icon: CountBadge(count: state.pendingRequests, child: const Icon(Icons.swap_horiz)),
           ),
         IconButton(
           tooltip: 'Notifications',

@@ -21,18 +21,12 @@ class _OfferFormScreenState extends State<OfferFormScreen> {
   final _price = TextEditingController();
   final _minOrder = TextEditingController(text: '1');
   final _description = TextEditingController();
-  Product _product = Catalog.tomate;
+  Product _product = Catalog.manioc;
   Grade _grade = Grade.a;
-  DateTime _available = DateTime.now().add(const Duration(days: 2));
-  late String _point;
+  final List<DateTime> _days = CollectionSchedule.nextDays(DateTime.now());
+  late DateTime _available = _days.first;
+  final String _point = CollectionSchedule.point;
   int _photos = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    final city = AppScope.read(context).me?.city ?? '';
-    _point = Catalog.collectionPoints.firstWhere((p) => p.startsWith(city), orElse: () => Catalog.collectionPoints.first);
-  }
 
   @override
   void dispose() {
@@ -40,16 +34,6 @@ class _OfferFormScreenState extends State<OfferFormScreen> {
       c.dispose();
     }
     super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _available,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 180)),
-    );
-    if (d != null) setState(() => _available = d);
   }
 
   Future<void> _submit() async {
@@ -147,23 +131,16 @@ class _OfferFormScreenState extends State<OfferFormScreen> {
             const SizedBox(height: 6),
             Text('${_grade.label} — le grade est confirmé par l’agent au point de collecte.', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
             const SizedBox(height: 16),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.line)),
-              tileColor: Colors.white,
-              leading: const Icon(Icons.event_available),
-              title: const Text('Disponible à partir du'),
-              subtitle: Text(longDate(_available)),
-              trailing: const Icon(Icons.edit_calendar),
-              onTap: _pickDate,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _point,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Point de collecte', prefixIcon: Icon(Icons.warehouse_outlined)),
-              items: [for (final p in Catalog.collectionPoints) DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))],
-              onChanged: (v) => setState(() => _point = v ?? _point),
+            const _Label('Premier jour de dépôt à Missolé'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final d in _days) ChoiceChip(label: Text(dayLabel(d)), selected: _available == d, onSelected: (_) => setState(() => _available = d)),
+            ]),
+            const SizedBox(height: 12),
+            InfoBanner(
+              icon: Icons.warehouse_outlined,
+              color: AppColors.green,
+              text: '${CollectionSchedule.point}. Dépôts le mardi et le vendredi, ${CollectionSchedule.depositHours}. Vous n’apportez le lot que lorsqu’il est vendu.',
+              margin: EdgeInsets.zero,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -175,7 +152,7 @@ class _OfferFormScreenState extends State<OfferFormScreen> {
             const InfoBanner(
               icon: Icons.shield_outlined,
               color: AppColors.green,
-              text: 'Votre numéro n’est jamais affiché. Les échanges et le paiement passent par MARCHE.CM : vous êtes payé à coup sûr.',
+              text: 'Les transformateurs voient seulement votre code et votre zone, jamais votre nom ni votre numéro. Les échanges et le paiement passent par MARCHE.CM : vous êtes payé à coup sûr.',
             ),
             const SizedBox(height: 20),
             FilledButton.icon(

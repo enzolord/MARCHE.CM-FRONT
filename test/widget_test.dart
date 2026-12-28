@@ -56,5 +56,8 @@ void main() {
     state.switchRole(Role.agent);
     await tester.pump();
     expect(find.text('Point de collecte'), findsOneWidget);
+    state.switchRole(Role.operateur);
+    await tester.pump();
+    expect(find.text('Pilotage'), findsWidgets);
   });
 }

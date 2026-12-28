@@ -22,7 +22,7 @@ class _TransporterHomeState extends State<TransporterHome> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final missions = state.missions;
+    final missions = state.myMissions;
     final proposed = missions.where((m) => m.status == MissionStatus.proposee).toList();
     final current = missions.where((m) => m.status == MissionStatus.acceptee || m.status == MissionStatus.enCours).toList();
     final done = missions.where((m) => m.status == MissionStatus.terminee).toList();
@@ -119,6 +119,8 @@ class _MissionCard extends StatelessWidget {
               child: Container(width: 2, height: 16, color: AppColors.line),
             ),
             _Stop(icon: Icons.place, color: AppColors.red, label: 'Livraison', place: m.dropoff),
+            const SizedBox(height: 8),
+            ProtectedNote(text: 'Lot ${o.lotNumber ?? o.shortId} · contrôlé à Missolé · producteur non communiqué'),
             const SizedBox(height: 10),
             Wrap(spacing: 6, runSpacing: 6, children: [
               Pill('${qty(m.distanceKm)} km', color: AppColors.muted, icon: Icons.route),
@@ -142,22 +144,78 @@ class _MissionCard extends StatelessWidget {
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                     onPressed: () => state.startMission(m),
                     icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text('Scanner le lot et démarrer'),
+                    label: const Text('Scanner l’étiquette à Missolé et partir'),
                   ),
                 _ => FilledButton.icon(
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44), backgroundColor: AppColors.flash),
-                    onPressed: () async {
-                      if (await confirm(context, title: 'Livraison effectuée ?', message: 'Le transformateur sera invité à confirmer la réception.', ok: 'Oui, livré')) {
-                        state.finishMission(m);
-                      }
-                    },
-                    icon: const Icon(Icons.check),
-                    label: const Text('Marquer comme livré'),
+                    onPressed: () => _deliver(context, state, m),
+                    icon: const Icon(Icons.pin),
+                    label: const Text('Saisir le code de réception'),
                   ),
               },
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+Future<void> _deliver(BuildContext context, AppState state, Mission m) async {
+  final code = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => const _CodeSheet(),
+  );
+  if (code == null || !context.mounted) return;
+  if (state.finishMission(m, code)) {
+    await showSuccess(context, title: 'Livraison validée', message: 'Le code est bon. ${fcfa(m.fee)} seront versés sur votre compte Mobile Money.');
+  } else {
+    toast(context, 'Code incorrect. Demandez au transformateur le code affiché dans son application.');
+  }
+}
+
+class _CodeSheet extends StatefulWidget {
+  const _CodeSheet();
+
+  @override
+  State<_CodeSheet> createState() => _CodeSheetState();
+}
+
+class _CodeSheetState extends State<_CodeSheet> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Code de réception', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          const Text('Le transformateur vérifie le lot puis vous donne son code à 6 chiffres. Sa saisie prouve la livraison et déclenche les paiements.', style: TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _c,
+            autofocus: true,
+            maxLength: 6,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 28, letterSpacing: 10, fontWeight: FontWeight.w800),
+            decoration: const InputDecoration(counterText: '', hintText: '••••••'),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () => Navigator.pop(context, _c.text.trim()), child: const Text('Valider la livraison')),
+        ],
       ),
     );
   }

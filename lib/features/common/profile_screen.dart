@@ -8,7 +8,7 @@ import '../../data/models.dart';
 import '../auth/phone_screen.dart';
 import '../buyer/my_demands_screen.dart';
 import '../buyer/pro_screen.dart';
-import '../messages/conversations_screen.dart';
+import '../exchanges/exchanges_screen.dart';
 import '../producer/opportunities_screen.dart';
 import '../producer/prefinancing_screen.dart';
 import 'contracts_screen.dart';
@@ -48,6 +48,8 @@ class ProfileScreen extends StatelessWidget {
                             if (me.verified) ...[const SizedBox(width: 4), const VerifiedBadge()],
                           ]),
                           Text('${role.label} · ${me.city}', style: const TextStyle(color: AppColors.muted)),
+                          if (role.sells || role == Role.transformateur)
+                            Text('Vu par les autres : ${me.publicName}', style: const TextStyle(color: AppColors.green, fontSize: 13, fontWeight: FontWeight.w600)),
                           Text(prettyPhone(me.phone), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                           if (me.reviews > 0) ...[const SizedBox(height: 4), Stars(me.rating, reviews: me.reviews)],
                         ],
@@ -70,7 +72,7 @@ class ProfileScreen extends StatelessWidget {
             if (role.sells || role == Role.transformateur) _Item(Icons.handshake_outlined, 'Contrats pré-récolte', () => go<void>(context, const ContractsScreen())),
             if (role.sells) _Item(Icons.account_balance_outlined, 'Préfinancement', () => go<void>(context, const PrefinancingScreen())),
             _Item(Icons.query_stats, 'Bourse des prix et météo', () => go<void>(context, const PricesScreen())),
-            if (role != Role.agent) _Item(Icons.chat_bubble_outline, 'Messages', () => go<void>(context, const ConversationsScreen()), badge: state.unreadMessages),
+            if (role.sells || role == Role.transformateur) _Item(Icons.swap_horiz, 'Échanges (contre-offres, questions)', () => go<void>(context, const ExchangesScreen()), badge: state.pendingRequests),
             _Item(Icons.notifications_outlined, 'Notifications', () => go<void>(context, const NotificationsScreen()), badge: state.unreadNotifications),
             if (role == Role.transformateur)
               _Item(Icons.workspace_premium_outlined, state.proSubscriber ? 'Abonnement Pro (actif)' : 'Passer à Pro', () => go<void>(context, const ProScreen())),
@@ -112,7 +114,7 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Center(child: Text('MARCHE.CM v0.1.0 · démo', style: TextStyle(color: AppColors.muted, fontSize: 12))),
+          const Center(child: Text('MARCHE.CM v0.2.0 · pilote Missolé → Douala', style: TextStyle(color: AppColors.muted, fontSize: 12))),
         ],
       ),
     );
@@ -138,9 +140,11 @@ class ProfileScreen extends StatelessWidget {
               SizedBox(height: 6),
               Text('3. Chaque lot est pesé et contrôlé au point de collecte. Un lot non conforme est remboursé.'),
               SizedBox(height: 6),
-              Text('4. Les coordonnées sont masquées dans la messagerie.'),
+              Text('4. Producteur et transformateur ne se connaissent pas : chacun ne voit que le code de l’autre, et les échanges passent par des demandes prédéfinies (pas de messagerie libre).'),
               SizedBox(height: 6),
-              Text('5. Contourner la plateforme fait perdre le badge, la note et l’accès aux Ventes Flash.'),
+              Text('5. Le transporteur part du point de collecte de Missolé et ne connaît pas le producteur. La livraison est prouvée par le code du transformateur.'),
+              SizedBox(height: 6),
+              Text('6. Contourner la plateforme fait perdre le badge, la note, la garantie de paiement et l’accès aux Ventes Flash.'),
             ],
           ),
         ),

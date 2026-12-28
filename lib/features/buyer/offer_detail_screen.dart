@@ -5,7 +5,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
-import '../messages/chat_screen.dart';
+import '../exchanges/exchanges_screen.dart';
 import 'checkout_screen.dart';
 
 class OfferDetailScreen extends StatelessWidget {
@@ -20,6 +20,8 @@ class OfferDetailScreen extends StatelessWidget {
     final market = state.priceOf(offer.product);
     final p = offer.producer;
     final canBuy = state.role == Role.transformateur && offer.status == OfferStatus.active;
+    final agreed = state.agreedPriceFor(offer);
+    final exchanges = state.requestsOn(offer);
 
     return Scaffold(
       body: CustomScrollView(
@@ -62,6 +64,10 @@ class OfferDetailScreen extends StatelessWidget {
                       TextSpan(text: ' / ${offer.product.unit}', style: const TextStyle(color: AppColors.muted, fontSize: 16)),
                     ]),
                   ),
+                  if (agreed != null) ...[
+                    const SizedBox(height: 6),
+                    Pill('Prix négocié pour vous : ${fcfa(agreed)}/${offer.product.unit}', color: AppColors.green, icon: Icons.handshake, filled: true),
+                  ],
                   if (market != null) ...[
                     const SizedBox(height: 6),
                     Text(
@@ -77,9 +83,9 @@ class OfferDetailScreen extends StatelessWidget {
                         children: [
                           _Info(Icons.inventory_2_outlined, 'Quantité disponible', '${qty(offer.quantity)} ${offer.product.unit}'),
                           _Info(Icons.shopping_basket_outlined, 'Commande minimum', '${qty(offer.minOrder)} ${offer.product.unit}'),
-                          _Info(Icons.event_available, 'Disponible dès le', longDate(offer.availableFrom)),
-                          _Info(Icons.warehouse_outlined, 'Point de collecte', offer.collectionPoint),
-                          if (offer.distanceKm > 0) _Info(Icons.route_outlined, 'Distance', '${qty(offer.distanceKm)} km de vous'),
+                          _Info(Icons.event_available, 'Premier jour de collecte', dayLabel(offer.availableFrom)),
+                          const _Info(Icons.warehouse_outlined, 'Point de collecte', CollectionSchedule.shortPoint),
+                          _Info(Icons.local_shipping_outlined, 'Livraison', 'Douala, le jour de collecte (${CollectionSchedule.deliveryHours})'),
                         ],
                       ),
                     ),
@@ -88,30 +94,32 @@ class OfferDetailScreen extends StatelessWidget {
                     const SectionTitle('Description', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
                     Text(offer.description, style: const TextStyle(height: 1.45)),
                   ],
-                  const SectionTitle('Producteur', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
+                  SectionTitle(mine ? 'Vu par les transformateurs' : 'Producteur', padding: const EdgeInsets.fromLTRB(0, 20, 0, 8)),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
-                          UserAvatar(p, radius: 26),
+                          AnonAvatar(p, radius: 26),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(children: [
-                                  Flexible(child: Text(p.displayName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                                  Flexible(child: Text(p.publicName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
                                   if (p.verified) ...[const SizedBox(width: 4), const VerifiedBadge()],
                                 ]),
                                 const SizedBox(height: 2),
-                                Text('${p.role.label} · ${p.city}${p.members > 0 ? ' · ${p.members} membres' : ''}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                                Text('Zone : ${p.publicPlace}${p.members > 0 ? ' · ${p.members} membres' : ''}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                                 const SizedBox(height: 4),
                                 Row(children: [
                                   Stars(p.rating, reviews: p.reviews),
                                   const SizedBox(width: 10),
                                   Pill('Confiance ${(p.trustScore * 100).round()} %', color: AppColors.green),
                                 ]),
+                                const SizedBox(height: 6),
+                                const ProtectedNote(),
                               ],
                             ),
                           ),
@@ -119,11 +127,15 @@ class OfferDetailScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (exchanges.isNotEmpty) ...[
+                    SectionTitle('Échanges sur cette offre (${exchanges.length})', padding: const EdgeInsets.fromLTRB(0, 20, 0, 8)),
+                    for (final r in exchanges) Padding(padding: const EdgeInsets.only(bottom: 8), child: RequestCard(request: r, showOffer: false)),
+                  ],
                   const SizedBox(height: 16),
                   const InfoBanner(
                     icon: Icons.verified_user_outlined,
                     color: AppColors.green,
-                    text: 'Paiement protégé : votre argent reste bloqué jusqu’à la livraison. Le lot est pesé et contrôlé au point de collecte avant de partir.',
+                    text: 'Paiement protégé : votre argent reste bloqué jusqu’à la livraison. Le lot est pesé et contrôlé au point de collecte de Missolé, puis livré par un transporteur partenaire.',
                   ),
                   if (mine) ...[
                     const SizedBox(height: 16),
@@ -152,7 +164,7 @@ class OfferDetailScreen extends StatelessWidget {
                     Expanded(
                       flex: 2,
                       child: OutlinedButton(
-                        onPressed: () => go<void>(context, ChatScreen(conversation: state.conversationWith(p, '${offer.product.name} — ${qty(offer.quantity)} ${offer.product.unit}'))),
+                        onPressed: () => showRequestSheet(context, offer),
                         child: const Text('Négocier'),
                       ),
                     ),

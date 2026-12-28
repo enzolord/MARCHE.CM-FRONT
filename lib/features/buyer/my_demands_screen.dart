@@ -52,7 +52,7 @@ class MyDemandsScreen extends StatelessWidget {
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             leading: Pill('$score %', color: AppColors.flash),
-                            title: Text(o.producer.displayName),
+                            title: Text(o.producer.publicName),
                             subtitle: Text('${o.unitPrice} F/${o.product.unit} · ${o.city}'),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => go<void>(context, OfferDetailScreen(offer: o)),

@@ -19,12 +19,12 @@ class _Slide {
 }
 
 const _slides = [
-  _Slide(Icons.handshake_rounded, AppColors.green, 'Vendez et achetez sans intermédiaire',
-      'Les producteurs publient leurs récoltes, les transformateurs trouvent la bonne quantité, au bon prix, près de chez eux.'),
+  _Slide(Icons.handshake_rounded, AppColors.green, 'Vendez et achetez en toute confiance',
+      'Les producteurs de Missolé publient leurs récoltes, les transformateurs de Douala commandent. Chacun ne voit que le code de l’autre : MARCHE.CM fait le lien.'),
+  _Slide(Icons.warehouse_rounded, AppColors.flash, 'Un point de collecte, deux jours par semaine',
+      'Le mardi et le vendredi, le producteur dépose son lot à Missolé. Il est pesé et contrôlé, puis un transporteur partenaire le livre à Douala l’après-midi.'),
   _Slide(Icons.lock_rounded, AppColors.blue, 'Un paiement qui protège les deux',
-      'Le transformateur paie par Mobile Money. L’argent reste bloqué jusqu’à la livraison, puis il est versé au producteur.'),
-  _Slide(Icons.bolt_rounded, AppColors.flash, 'Ventes Flash : zéro gaspillage',
-      'Un lot trop mûr ? Vendez-le vite à prix dégressif aux transformateurs les plus proches.'),
+      'Le transformateur paie par Mobile Money. L’argent reste bloqué jusqu’à la livraison, prouvée par son code de réception, puis il est versé au producteur.'),
 ];
 
 class _OnboardingScreenState extends State<OnboardingScreen> {

@@ -43,16 +43,46 @@ jobs:
           grep -A9 -E "^  (material_ui|cupertino_ui):" pubspec.lock | grep -E "_ui:|version"
 
       - name: Analyse statique
-        run: flutter analyze --no-fatal-infos
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee ci-logs/analyze.txt
 
       - name: Tests
-        run: flutter test
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee ci-logs/test.txt
 
       - name: Build web
         run: flutter build web --release --no-web-resources-cdn
 
       - name: Build APK Android
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tail -40 | tee ci-logs/apk.txt
+
+      - name: Publier les journaux (branche ci-logs)
+        if: always() && github.event_name == 'push'
+        run: |
+          mkdir -p ci-logs && cd ci-logs
+          echo "${GITHUB_SHA} ${{ job.status }}" > status.txt
+          git init -q -b ci-logs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Journaux CI — ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-logs
+
+      - name: Publier l'APK (release « apk-latest »)
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk marche-cm.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest marche-cm.apk --prerelease --target "$GITHUB_SHA" \
+            --title "MARCHE.CM — APK de démonstration" \
+            --notes "APK construit automatiquement depuis ${GITHUB_REF_NAME} (${GITHUB_SHA::7})."
 
       - uses: actions/upload-artifact@v4
         with:

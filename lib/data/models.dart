@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/format.dart';
 import '../core/theme.dart';
 
 /// Rôles des utilisateurs de MARCHE.CM.
@@ -8,7 +9,8 @@ enum Role {
   cooperative('Coopérative / GIC', 'Je vends pour un groupe de producteurs', Icons.groups),
   transformateur('Transformateur', "J'achète des matières premières", Icons.factory),
   transporteur('Transporteur', 'Je livre les commandes', Icons.local_shipping),
-  agent('Agent terrain', 'Je contrôle les lots au point de collecte', Icons.fact_check);
+  agent('Agent du point de collecte', 'Je réceptionne et contrôle les lots', Icons.fact_check),
+  operateur('Équipe MARCHE.CM', 'Je supervise la collecte, les missions et les litiges', Icons.admin_panel_settings);
 
   const Role(this.label, this.tagline, this.icon);
   final String label;
@@ -16,6 +18,9 @@ enum Role {
   final IconData icon;
 
   bool get sells => this == Role.producteur || this == Role.cooperative;
+
+  /// Rôles proposés à l'inscription (l'équipe MARCHE.CM est créée en interne).
+  static List<Role> get signup => values.where((r) => r != Role.operateur).toList();
 }
 
 /// Grade qualité attribué au point de collecte.
@@ -70,6 +75,8 @@ class AppUser {
     required this.role,
     required this.city,
     required this.region,
+    required this.code,
+    this.quartier,
     this.company,
     this.verified = false,
     this.rating = 0,
@@ -84,6 +91,12 @@ class AppUser {
   Role role;
   String city;
   String region;
+
+  /// Identifiant public (P-0412, T-118…) : c'est tout ce que l'autre partie voit.
+  final String code;
+
+  /// Quartier (transformateurs de Douala) ou village (producteurs).
+  String? quartier;
   String? company;
   bool verified;
   double rating;
@@ -92,6 +105,21 @@ class AppUser {
   int members;
 
   String get displayName => company ?? name;
+
+  /// Nom affiché à la partie d'en face : producteur et transformateur ne
+  /// connaissent jamais l'identité l'un de l'autre.
+  String get publicName => switch (role) {
+        Role.producteur => 'Producteur $code',
+        Role.cooperative => 'GIC $code',
+        Role.transformateur => 'Transformateur $code',
+        _ => displayName,
+      };
+
+  /// Lieu affiché à la partie d'en face (jamais l'adresse exacte).
+  String get publicPlace => switch (role) {
+        Role.transformateur => 'Douala',
+        _ => city,
+      };
   String get initials {
     final parts = displayName.trim().split(RegExp(r'\s+'));
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
@@ -308,6 +336,10 @@ class Order {
     this.buyerRating,
     this.producerRating,
     this.disputeReason,
+    this.collectionDay,
+    this.deliveryAddress,
+    this.lotNumber,
+    this.deliveryCode = '000000',
     DateTime? createdAt,
   })  : createdAt = createdAt ?? DateTime.now(),
         history = history ?? [];
@@ -333,6 +365,19 @@ class Order {
   int? buyerRating;
   int? producerRating;
   String? disputeReason;
+
+  /// Jour de collecte à Missolé (dépôt du producteur, livraison l'après-midi).
+  DateTime? collectionDay;
+
+  /// Adresse de livraison du transformateur (vue seulement par le transporteur).
+  String? deliveryAddress;
+
+  /// Numéro d'étiquette attribué à la réception au point de collecte.
+  String? lotNumber;
+
+  /// Code à 6 chiffres donné par le transformateur au transporteur à la
+  /// réception : sa saisie prouve la livraison.
+  final String deliveryCode;
   final DateTime createdAt;
 
   OrderStatus get status =>
@@ -358,33 +403,6 @@ class Order {
     }
     return null;
   }
-}
-
-class Message {
-  Message({required this.fromMe, required this.text, required this.at, this.masked = false});
-  final bool fromMe;
-  final String text;
-  final DateTime at;
-  final bool masked;
-}
-
-class Conversation {
-  Conversation({
-    required this.id,
-    required this.other,
-    required this.subject,
-    List<Message>? messages,
-    this.unread = 0,
-  }) : messages = messages ?? [];
-
-  final String id;
-  final AppUser other;
-  final String subject;
-  final List<Message> messages;
-  int unread;
-
-  DateTime get lastAt =>
-      messages.isEmpty ? DateTime.now() : messages.last.at;
 }
 
 class AppNotification {
@@ -540,4 +558,124 @@ class Prefinancing {
   final int months;
   final double rate;
   String status;
+}
+
+
+/// Calendrier du point de collecte de Missolé : dépôts le mardi et le
+/// vendredi de 7 h à 11 h, livraisons à Douala l'après-midi même.
+/// Les commandes se passent au plus tard la veille à 18 h.
+class CollectionSchedule {
+  const CollectionSchedule._();
+
+  static const point = 'Point de collecte MARCHE.CM — Missolé I (carrefour RN3)';
+  static const shortPoint = 'Point de collecte de Missolé';
+  static const weekdays = [DateTime.tuesday, DateTime.friday];
+  static const depositHours = '7 h – 11 h';
+  static const deliveryHours = '13 h – 18 h';
+  static const distanceKm = 28.0;
+
+  /// Prochains jours de collecte encore ouverts à la commande.
+  static List<DateTime> nextDays(DateTime now, {int count = 4}) {
+    final days = <DateTime>[];
+    var d = DateTime(now.year, now.month, now.day);
+    while (days.length < count) {
+      if (weekdays.contains(d.weekday)) {
+        final cutoff = DateTime(d.year, d.month, d.day).subtract(const Duration(hours: 6));
+        if (now.isBefore(cutoff)) days.add(d);
+      }
+      d = d.add(const Duration(days: 1));
+    }
+    return days;
+  }
+
+  static DateTime next(DateTime now) => nextDays(now, count: 1).first;
+}
+
+/// Types d'échanges possibles entre transformateur et producteur.
+/// Il n'y a pas de messagerie libre : chaque échange est une action
+/// structurée relayée par MARCHE.CM, donc aucun numéro ne peut passer.
+enum RequestKind {
+  prix('Contre-offre de prix', Icons.price_change_outlined),
+  quantite('Autre quantité', Icons.scale_outlined),
+  photos('Demande de photos', Icons.photo_camera_outlined),
+  date('Autre jour de collecte', Icons.event_outlined),
+  question('Question sur le produit', Icons.help_outline);
+
+  const RequestKind(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+enum RequestStatus {
+  enAttente('En attente', AppColors.blue),
+  acceptee('Acceptée', AppColors.green),
+  refusee('Refusée', AppColors.red),
+  contreProposee('Contre-proposition', AppColors.flash),
+  repondue('Répondue', AppColors.green);
+
+  const RequestStatus(this.label, this.color);
+  final String label;
+  final Color color;
+
+  bool get open => this == RequestStatus.enAttente || this == RequestStatus.contreProposee;
+}
+
+/// Questions et réponses prédéfinies : pas de texte libre.
+class Questions {
+  const Questions._();
+
+  static const answers = <String, List<String>>{
+    'Quelle est la variété ?': ['Variété locale', 'Variété améliorée', 'Mélange de variétés'],
+    'Comment le produit est-il conditionné ?': ['En sacs', 'En cageots', 'En régimes / vrac', 'En bidons'],
+    'Le produit est-il récolté ou à récolter ?': ['Déjà récolté', 'Récolte la veille du dépôt', 'Récolte le jour du dépôt'],
+    'Des engrais ou traitements chimiques ont-ils été utilisés ?': ['Aucun', 'Engrais organique uniquement', 'Traitements chimiques légers'],
+    'Pouvez-vous fournir chaque semaine ?': ['Oui, chaque semaine', 'Toutes les deux semaines', 'Non, lot ponctuel'],
+  };
+}
+
+class TradeRequest {
+  TradeRequest({
+    required this.id,
+    required this.kind,
+    required this.offer,
+    required this.buyer,
+    this.price,
+    this.quantity,
+    this.date,
+    this.question,
+    this.status = RequestStatus.enAttente,
+    this.counterPrice,
+    this.answer,
+    DateTime? createdAt,
+    this.answeredAt,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  final String id;
+  final RequestKind kind;
+  final Offer offer;
+  final AppUser buyer;
+  final int? price;
+  final double? quantity;
+  final DateTime? date;
+  final String? question;
+  RequestStatus status;
+  int? counterPrice;
+  String? answer;
+  final DateTime createdAt;
+  DateTime? answeredAt;
+
+  AppUser get producer => offer.producer;
+
+  /// Prix obtenu pour ce transformateur si la négociation a abouti.
+  int? get agreedPrice => kind == RequestKind.prix && status == RequestStatus.acceptee ? (counterPrice ?? price) : null;
+
+  String get summary => switch (kind) {
+        RequestKind.prix => counterPrice != null && status != RequestStatus.enAttente
+            ? 'Proposé ${groupThousands(price ?? 0)} F, contre-proposition ${groupThousands(counterPrice!)} F /${offer.product.unit}'
+            : 'Propose ${groupThousands(price ?? 0)} F /${offer.product.unit} (affiché ${groupThousands(offer.unitPrice)} F)',
+        RequestKind.quantite => 'Souhaite ${groupThousands((quantity ?? 0).round())} ${offer.product.unit}',
+        RequestKind.photos => 'Souhaite voir des photos récentes du lot',
+        RequestKind.date => 'Souhaite un dépôt le ${date == null ? '' : dayLabel(date!)}',
+        RequestKind.question => question ?? '',
+      };
 }

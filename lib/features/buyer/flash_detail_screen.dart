@@ -87,7 +87,7 @@ class _FlashDetailScreenState extends State<FlashDetailScreen> {
                     children: [
                       AmountRow('Quantité', '${qty(lot.quantity)} ${lot.product.unit}'),
                       AmountRow('Lieu', lot.distanceKm > 0 ? '${lot.city} (${qty(lot.distanceKm)} km)' : lot.city),
-                      AmountRow('Producteur', lot.producer.displayName),
+                      AmountRow('Producteur', lot.producer.publicName),
                       AmountRow('Intéressés', '${lot.watchers} transformateur(s)'),
                       const Divider(height: 20),
                       const Text('État du lot', style: TextStyle(fontWeight: FontWeight.w700)),

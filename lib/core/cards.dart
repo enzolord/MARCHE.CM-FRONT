@@ -72,7 +72,7 @@ class OfferCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              offer.producer.displayName,
+                              offer.producer.publicName,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                             ),
@@ -85,9 +85,7 @@ class OfferCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     IconLine(
                       Icons.place_outlined,
-                      offer.distanceKm > 0
-                          ? '${offer.city} · ${qty(offer.distanceKm)} km · dès le ${shortDate(offer.availableFrom)}'
-                          : '${offer.city} · dès le ${shortDate(offer.availableFrom)}',
+                      '${offer.city} · livré à Douala dès le ${dayChip(offer.availableFrom).toLowerCase()}',
                       size: 12.5,
                     ),
                   ],
@@ -224,7 +222,7 @@ class OrderTile extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                     Text(
-                      '${asBuyer ? 'De' : 'Pour'} ${other.displayName} · ${fcfa(asBuyer ? order.totalPaid : order.goodsAmount)}',
+                      '${asBuyer ? 'De' : 'Pour'} ${other.publicName} · ${fcfa(asBuyer ? order.totalPaid : order.goodsAmount)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: AppColors.muted, fontSize: 13),
@@ -275,7 +273,7 @@ class DemandCard extends StatelessWidget {
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                         ),
                         Text(
-                          '${demand.buyer.displayName} · ${demand.buyer.city}',
+                          '${demand.buyer.publicName} · ${demand.buyer.publicPlace}',
                           style: const TextStyle(color: AppColors.muted, fontSize: 13),
                         ),
                       ],

@@ -197,7 +197,7 @@ class _TodoTile extends StatelessWidget {
           toConfirm ? 'Confirmer la commande ${order.shortId}' : 'Déposer le lot ${order.shortId}',
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
         ),
-        subtitle: Text('${qty(order.quantity)} ${order.product.unit} · ${order.buyer.displayName}'),
+        subtitle: Text('${qty(order.quantity)} ${order.product.unit} · ${order.collectionDay == null ? order.buyer.publicName : 'dépôt ${dayLabel(order.collectionDay!)}'}'),
         trailing: Pill(toConfirm ? 'Payée' : 'À déposer', color: toConfirm ? AppColors.blue : AppColors.flash),
         onTap: () => go<void>(context, OrderDetailScreen(order: order)),
       ),

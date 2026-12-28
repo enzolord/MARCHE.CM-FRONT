@@ -59,7 +59,7 @@ class _MarketScreenState extends State<MarketScreen> {
       if (q.isNotEmpty &&
           !o.product.name.toLowerCase().contains(q) &&
           !o.city.toLowerCase().contains(q) &&
-          !o.producer.displayName.toLowerCase().contains(q)) {
+          !o.producer.publicName.toLowerCase().contains(q)) {
         return false;
       }
       if (_category != null && o.product.category != _category) return false;
