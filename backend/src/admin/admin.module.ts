@@ -70,7 +70,7 @@ export class AdminService {
       m.status = MissionStatus.Acceptee;
       await em.getRepository(Order).save(m.order);
       await em.getRepository(Mission).save(m);
-      await this.notifications.notify(t, 'Mission attribuée', `${m.order.lotNumber ?? m.order.number} : ${m.pickup} → ${m.dropoff}, ${m.fee} FCFA.`, em);
+      await this.notifications.notify(t, 'Mission attribuée', `${m.order.lotNumber ?? m.order.number} : de ${m.pickup} vers ${m.dropoff}, ${m.fee} FCFA.`, em);
       return missionView(m, viewer);
     });
   }

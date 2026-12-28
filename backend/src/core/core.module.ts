@@ -87,7 +87,7 @@ export class OrderFlow {
   /** Change l'état d'une commande en respectant le diagramme d'états. */
   async move(em: EntityManager, order: Order, to: OrderStatus, note: string | null = null) {
     if (!TRANSITIONS[order.status].includes(to)) {
-      throw new BadRequestException(`Transition impossible : ${order.status} → ${to}`);
+      throw new BadRequestException(`Transition impossible : de ${order.status} vers ${to}`);
     }
     order.status = to;
     if (to === OrderStatus.Livree) order.deliveredAt = new Date();
