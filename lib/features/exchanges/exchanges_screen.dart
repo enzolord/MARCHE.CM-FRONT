@@ -162,7 +162,7 @@ class RequestCard extends StatelessWidget {
             row([
               Expanded(child: OutlinedButton(style: smallOutline(), onPressed: () => state.answerRequest(r, accept: false), child: const Text('Refuser'))),
               gap,
-              Expanded(child: OutlinedButton(style: smallOutline(), onPressed: () => _counter(context, state), child: const Text('Contre-offre'))),
+              Expanded(child: OutlinedButton(style: smallOutline(), onPressed: () => _counter(context, state), child: const Text('Autre prix'))),
               gap,
               Expanded(child: FilledButton(style: small(), onPressed: () => state.answerRequest(r, accept: true), child: const Text('Accepter'))),
             ]),
