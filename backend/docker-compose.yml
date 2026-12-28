@@ -1,0 +1,19 @@
+# Lancer l'API et sa base en local : docker compose up --build
+# puis charger les données du pilote : docker compose exec api node dist/seed/run-seed.js
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: marche
+    volumes: [pgdata:/var/lib/postgresql/data]
+  api:
+    build: .
+    ports: ['3000:3000']
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/marche
+      JWT_SECRET: change-me
+      OTP_DEV_ECHO: 'true'
+    depends_on: [db]
+volumes:
+  pgdata:
