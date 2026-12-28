@@ -85,7 +85,7 @@ class OfferDetailScreen extends StatelessWidget {
                           _Info(Icons.shopping_basket_outlined, 'Commande minimum', '${qty(offer.minOrder)} ${offer.product.unit}'),
                           _Info(Icons.event_available, 'Premier jour de collecte', dayLabel(offer.availableFrom)),
                           const _Info(Icons.warehouse_outlined, 'Point de collecte', CollectionSchedule.shortPoint),
-                          _Info(Icons.local_shipping_outlined, 'Livraison', 'Douala, le jour de collecte (${CollectionSchedule.deliveryHours})'),
+                          const _Info(Icons.local_shipping_outlined, 'Livraison', 'Douala, le jour de collecte (${CollectionSchedule.deliveryHours})'),
                         ],
                       ),
                     ),

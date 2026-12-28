@@ -72,23 +72,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (_, i) {
                   final s = _slides[i];
-                  return Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 180,
-                          height: 180,
-                          decoration: BoxDecoration(color: s.color.withValues(alpha: 0.1), shape: BoxShape.circle),
-                          child: Icon(s.icon, size: 96, color: s.color),
+                  return LayoutBuilder(
+                    builder: (context, box) {
+                      final circle = (box.maxHeight * 0.38).clamp(96.0, 180.0);
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.all(28),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: (box.maxHeight - 56).clamp(0.0, double.infinity)),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: circle,
+                                height: circle,
+                                decoration: BoxDecoration(color: s.color.withValues(alpha: 0.1), shape: BoxShape.circle),
+                                child: Icon(s.icon, size: circle * 0.53, color: s.color),
+                              ),
+                              const SizedBox(height: 28),
+                              Text(s.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, height: 1.2)),
+                              const SizedBox(height: 12),
+                              Text(s.text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15.5, color: AppColors.muted, height: 1.45)),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 40),
-                        Text(s.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2)),
-                        const SizedBox(height: 14),
-                        Text(s.text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: AppColors.muted, height: 1.45)),
-                      ],
-                    ),
+                      );
+                    },
                   );
                 },
               ),

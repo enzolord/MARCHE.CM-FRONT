@@ -59,7 +59,7 @@ class _AgentHomeState extends State<AgentHome> {
             ),
           ),
           const SizedBox(height: 12),
-          InfoBanner(
+          const InfoBanner(
             icon: Icons.schedule,
             color: AppColors.green,
             text: 'Dépôts le mardi et le vendredi, ${CollectionSchedule.depositHours}. Les lots contrôlés partent vers Douala l’après-midi (${CollectionSchedule.deliveryHours}).',

@@ -136,7 +136,7 @@ class _OfferFormScreenState extends State<OfferFormScreen> {
               for (final d in _days) ChoiceChip(label: Text(dayLabel(d)), selected: _available == d, onSelected: (_) => setState(() => _available = d)),
             ]),
             const SizedBox(height: 12),
-            InfoBanner(
+            const InfoBanner(
               icon: Icons.warehouse_outlined,
               color: AppColors.green,
               text: '${CollectionSchedule.point}. Dépôts le mardi et le vendredi, ${CollectionSchedule.depositHours}. Vous n’apportez le lot que lorsqu’il est vendu.',
