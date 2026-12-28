@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
 import '../core/theme.dart';
+import 'api_client.dart';
+import 'api_mapper.dart';
 import 'mock_data.dart';
 import 'models.dart';
 
@@ -13,7 +15,8 @@ import 'models.dart';
 /// (POST /offres, POST /commandes, …) : il suffira de remplacer le corps
 /// des méthodes par des appels HTTP.
 class AppState extends ChangeNotifier {
-  AppState({DateTime? now}) : data = MockData(now ?? DateTime.now()) {
+  AppState({DateTime? now, this.api}) : data = MockData(now ?? DateTime.now()) {
+    mapper = ApiMapper(() => me);
     offers = data.offers;
     flashLots = data.flashLots;
     demands = data.demands;
@@ -21,6 +24,137 @@ class AppState extends ChangeNotifier {
     requests = data.requests;
     contracts = data.contracts;
     missions = data.missions;
+    if (api != null) {
+      // Mode connecté : les données viennent de l'API, pas de la démo.
+      for (final l in <List<Object>>[offers, flashLots, demands, orders, requests, missions, contracts]) {
+        l.clear();
+      }
+      data.wallet.clear();
+      data.notifications.clear();
+    }
+  }
+
+  // ---------------------------------------------------------------- Mode connecté (API)
+
+  /// Client de l'API NestJS ; null = mode démonstration hors ligne.
+  final ApiClient? api;
+  late final ApiMapper mapper;
+  bool get connected => api != null;
+
+  /// En démo serveur, le code SMS est renvoyé par l'API et affiché.
+  String? devCode;
+  bool loading = false;
+
+  /// Affichage des erreurs et confirmations (branché sur le ScaffoldMessenger).
+  void Function(String message)? onMessage;
+
+  int? _remoteEscrow;
+  int? _remoteCommissions;
+  List<AppUser> _remoteTransporters = [];
+
+  void _report(Object e) {
+    onMessage?.call(e is ApiException ? e.message : 'Erreur inattendue : $e');
+  }
+
+  /// Appelle l'API puis recharge les données. Retourne la réponse, ou null en cas d'erreur.
+  Future<dynamic> _remote(Future<dynamic> Function(ApiClient a) call, {String? success}) async {
+    try {
+      final res = await call(api!);
+      await refresh();
+      if (success != null) onMessage?.call(success);
+      return res;
+    } catch (e) {
+      _report(e);
+      return null;
+    }
+  }
+
+  List<Map> _list(Object? json) => (json as List? ?? const []).cast<Map>();
+
+  /// Recharge tout ce dont l'espace du rôle connecté a besoin.
+  Future<void> refresh() async {
+    final a = api;
+    if (a == null || me == null || a.token == null) return;
+    loading = true;
+    notifyListeners();
+    try {
+      final r = role;
+      final notifs = await a.get('/notifications');
+      data.notifications[r] = [for (final n in _list(notifs)) mapper.notification(n)];
+      final wallet = await a.get('/portefeuille') as Map;
+      data.wallet[r] = [for (final e in _list(wallet['entries'])) mapper.walletTx(e)];
+      if (r.sells || r == Role.transformateur) {
+        final all = await a.get('/offres');
+        final next = [for (final o in _list(all)) mapper.offer(o, offers)];
+        if (r.sells) {
+          final mine = await a.get('/offres?mine=true');
+          for (final o in _list(mine)) {
+            final x = mapper.offer(o, offers);
+            if (!next.contains(x)) next.add(x);
+          }
+        }
+        offers
+          ..clear()
+          ..addAll(next);
+        final reqs = [for (final q in _list(await a.get('/echanges'))) mapper.request(q, requests, offers)];
+        requests
+          ..clear()
+          ..addAll(reqs);
+        final ds = [for (final d in _list(await a.get('/demandes'))) mapper.demand(d)];
+        demands
+          ..clear()
+          ..addAll(ds);
+        final fl = [for (final f in _list(await a.get('/flash'))) mapper.flash(f)];
+        flashLots
+          ..clear()
+          ..addAll(fl);
+        final os = [for (final o in _list(await a.get('/commandes'))) mapper.order(o, orders)];
+        orders
+          ..clear()
+          ..addAll(os);
+      }
+      if (r == Role.agent || r == Role.operateur) {
+        final dep = await a.get('/collecte/depots') as Map;
+        final os = <Order>[];
+        for (final key in ['expected', 'present', 'toHandOver']) {
+          for (final o in _list(dep[key])) {
+            final x = mapper.order(o, orders);
+            if (!os.contains(x)) os.add(x);
+          }
+        }
+        if (r == Role.operateur) {
+          for (final o in _list(await a.get('/admin/litiges'))) {
+            final x = mapper.order(o, orders);
+            if (!os.contains(x)) os.add(x);
+          }
+        }
+        orders
+          ..clear()
+          ..addAll(os);
+      }
+      if (r == Role.transporteur || r == Role.operateur) {
+        final list = await a.get(r == Role.operateur ? '/admin/missions' : '/missions');
+        final ms = [for (final m in _list(list)) mapper.mission(m, missions, orders)];
+        missions
+          ..clear()
+          ..addAll(ms);
+      }
+      if (r == Role.operateur) {
+        final dash = await a.get('/admin/tableau-de-bord') as Map;
+        _remoteEscrow = ApiMapper.i(dash['escrow']);
+        _remoteCommissions = ApiMapper.i(dash['commissions']);
+        _remoteTransporters = [for (final t in _list(dash['transporters'])) mapper.staff(t)];
+        final reqs = [for (final q in _list(await a.get('/admin/echanges'))) mapper.request(q, requests, offers)];
+        requests
+          ..clear()
+          ..addAll(reqs);
+      }
+    } catch (e) {
+      _report(e);
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
   }
 
   final MockData data;
@@ -53,7 +187,38 @@ class AppState extends ChangeNotifier {
   /// POST /auth/otp
   void requestOtp(String phone) {
     pendingPhone = phone.replaceAll(RegExp(r'\D'), '');
+    devCode = null;
     notifyListeners();
+    final a = api;
+    if (a != null) {
+      a.post('/auth/otp', {'phone': pendingPhone}).then((r) {
+        devCode = (r as Map)['devCode'] as String?;
+        notifyListeners();
+      }).catchError((Object e) {
+        _report(e);
+      });
+    }
+  }
+
+  /// Vérifie le code. En mode connecté, un compte déjà complet va directement
+  /// à son espace ; sinon on passe par le choix du profil.
+  Future<VerifyResult> verify(String code) async {
+    final a = api;
+    if (a == null) return verifyOtp(code) ? VerifyResult.needsProfile : VerifyResult.invalid;
+    try {
+      final res = await a.post('/auth/verifier', {'phone': pendingPhone, 'code': code}) as Map;
+      a.token = res['token'] as String;
+      final user = res['user'] as Map;
+      me = mapper.meUser(user);
+      if (user['profileComplete'] == true) {
+        await refresh();
+        return VerifyResult.ready;
+      }
+      return VerifyResult.needsProfile;
+    } catch (e) {
+      _report(e);
+      return VerifyResult.invalid;
+    }
   }
 
   /// POST /auth/verify — en démo, tout code à 6 chiffres est accepté.
@@ -61,6 +226,11 @@ class AppState extends ChangeNotifier {
 
   /// Choix du rôle : on reprend le personnage de démo correspondant.
   void chooseRole(Role role) {
+    if (api != null && me != null) {
+      me!.role = role;
+      notifyListeners();
+      return;
+    }
     me = personaFor(role);
     if (pendingPhone.isNotEmpty) me!.phone = pendingPhone;
     notifyListeners();
@@ -76,15 +246,36 @@ class AppState extends ChangeNotifier {
       };
 
   /// PUT /utilisateurs/moi
-  void updateProfile({required String name, required String city, required String region, String? company}) {
+  Future<bool> updateProfile({required String name, required String city, required String region, String? company, String? quartier}) async {
     final u = me;
-    if (u == null) return;
+    if (u == null) return false;
+    final a = api;
+    if (a != null) {
+      try {
+        final res = await a.put('/moi', {
+          'role': u.role.name,
+          'name': name,
+          'company': company == null || company.trim().isEmpty ? null : company.trim(),
+          'city': city,
+          'region': region,
+          'quartier': u.role == Role.transformateur ? quartier : null,
+        });
+        me = mapper.meUser(res as Map);
+        await refresh();
+        return true;
+      } catch (e) {
+        _report(e);
+        return false;
+      }
+    }
+    if (quartier != null) u.quartier = quartier;
     u
       ..name = name
       ..city = city
       ..region = region;
     if (company != null && company.trim().isNotEmpty) u.company = company.trim();
     notifyListeners();
+    return true;
   }
 
   /// Démo : passer d'un espace à l'autre sans se déconnecter.
@@ -97,6 +288,7 @@ class AppState extends ChangeNotifier {
   /// que les écrans encore affichés pendant la transition ne le perdent ;
   /// il est remplacé au prochain choix de rôle.
   void logout() {
+    api?.token = null;
     pendingPhone = '';
     offline = false;
   }
@@ -243,6 +435,21 @@ class AppState extends ChangeNotifier {
       groupSale: me!.role == Role.cooperative,
       minOrder: minOrder,
     );
+    if (api != null) {
+      _remote(
+        (a) => a.post('/offres', {
+          'productId': product.id,
+          'quantity': quantity,
+          'unitPrice': unitPrice,
+          'minOrder': minOrder,
+          'availableFrom': ApiMapper.dayStr(availableFrom),
+          'grade': grade.code,
+          'description': description,
+          'photos': photos,
+        }),
+      );
+      return offer;
+    }
     offers.insert(0, offer);
     final matches = demands.where((d) => matchScore(offer, d) >= 60).length;
     _notify(
@@ -259,6 +466,10 @@ class AppState extends ChangeNotifier {
   }
 
   void withdrawOffer(Offer offer) {
+    if (api != null) {
+      _remote((a) => a.post('/offres/${offer.id}/retirer'));
+      return;
+    }
     offer.status = OfferStatus.expiree;
     notifyListeners();
   }
@@ -286,6 +497,10 @@ class AppState extends ChangeNotifier {
       city: me!.city,
       distanceKm: 0,
     );
+    if (api != null) {
+      _remote((a) => a.post('/flash', {'productId': product.id, 'quantity': quantity, 'initialPrice': initialPrice, 'floorPrice': floorPrice, 'hours': hours, 'condition': condition}));
+      return lot;
+    }
     flashLots.insert(0, lot);
     _notify('Vente Flash lancée', 'Les transformateurs à moins de 300 km sont alertés par notification et SMS.', Icons.bolt, AppColors.flash);
     notifyListeners();
@@ -294,12 +509,20 @@ class AppState extends ChangeNotifier {
 
   /// Le producteur confirme qu'il prépare la commande.
   void producerConfirm(Order order) {
+    if (api != null) {
+      _remote((a) => a.post('/commandes/${order.id}/confirmer'));
+      return;
+    }
     order.move(OrderStatus.enPreparation, 'Commande confirmée par le producteur');
     notifyListeners();
   }
 
   /// Le producteur refuse : le transformateur est remboursé.
   void producerDecline(Order order) {
+    if (api != null) {
+      _remote((a) => a.post('/commandes/${order.id}/refuser'));
+      return;
+    }
     order.move(OrderStatus.remboursee, 'Refusée par le producteur — transformateur remboursé');
     notifyListeners();
   }
@@ -310,6 +533,19 @@ class AppState extends ChangeNotifier {
   }
 
   void respondToDemand(Demand demand) {
+    if (api != null) {
+      Offer? mine;
+      for (final o in myOffers) {
+        if (o.product.id == demand.product.id && o.status == OfferStatus.active) mine = o;
+      }
+      if (mine == null) {
+        onMessage?.call('Publiez d’abord une offre de ${demand.product.name.toLowerCase()}.');
+        return;
+      }
+      final id = mine.id;
+      _remote((a) => a.post('/demandes/${demand.id}/proposer', {'offerId': id}));
+      return;
+    }
     demand.responses++;
     _notify('Proposition envoyée', '${demand.buyer.publicName} a reçu votre proposition, via MARCHE.CM.', Icons.send);
     notifyListeners();
@@ -340,6 +576,10 @@ class AppState extends ChangeNotifier {
   }
 
   void withdraw(int amount, MobileMoney to) {
+    if (api != null) {
+      _remote((a) => a.post('/portefeuille/retrait', {'amount': amount, 'operator': to.name}));
+      return;
+    }
     _wallet.insert(0, WalletTx(kind: TxKind.retrait, label: 'Retrait vers ${to.label}', amount: -amount, at: DateTime.now()));
     notifyListeners();
   }
@@ -429,6 +669,59 @@ class AppState extends ChangeNotifier {
     return order;
   }
 
+  /// Commande + paiement, en démo comme en mode connecté.
+  /// En mode connecté, le paiement Mobile Money est simulé côté serveur
+  /// (`paiement-demo`) ; en production il est confirmé par l'agrégateur.
+  Future<Order?> placeOrderAsync({
+    required Offer offer,
+    required double quantity,
+    required MobileMoney payment,
+    bool withDelivery = true,
+    DateTime? collectionDay,
+    String? quartier,
+  }) async {
+    final a = api;
+    if (a == null) {
+      return placeOrder(offer: offer, quantity: quantity, payment: payment, deliveryCity: 'Douala', withDelivery: withDelivery, collectionDay: collectionDay, quartier: quartier);
+    }
+    try {
+      final res = await a.post('/commandes', {
+        'offerId': offer.id,
+        'quantity': quantity,
+        'collectionDay': ApiMapper.dayStr(collectionDay ?? CollectionSchedule.next(DateTime.now())),
+        'payment': payment.name,
+        'delivery': withDelivery,
+        'quartier': withDelivery ? (quartier ?? me?.quartier) : null,
+      }) as Map;
+      final id = (res['order'] as Map)['id'] as String;
+      await a.post('/commandes/$id/paiement-demo');
+      await refresh();
+      for (final o in orders) {
+        if (o.id == id) return o;
+      }
+    } catch (e) {
+      _report(e);
+    }
+    return null;
+  }
+
+  Future<Order?> buyFlashAsync({required FlashLot lot, required MobileMoney payment}) async {
+    final a = api;
+    if (a == null) return buyFlash(lot: lot, payment: payment);
+    try {
+      final res = await a.post('/flash/${lot.id}/acheter', {'payment': payment.name, 'quartier': me?.quartier}) as Map;
+      final id = (res['order'] as Map)['id'] as String;
+      await a.post('/commandes/$id/paiement-demo');
+      await refresh();
+      for (final o in orders) {
+        if (o.id == id) return o;
+      }
+    } catch (e) {
+      _report(e);
+    }
+    return null;
+  }
+
   /// Tarif du trajet Missolé → Douala : forfait + distance + poids.
   int estimateDelivery(double km, double quantity) {
     final base = 3000 + km * 60 + quantity * 6;
@@ -448,6 +741,17 @@ class AppState extends ChangeNotifier {
       grade: grade,
       recurring: recurring,
     );
+    if (api != null) {
+      _remote((a) => a.post('/demandes', {
+            'productId': product.id,
+            'quantity': quantity,
+            'maxPrice': maxPrice,
+            'deadline': ApiMapper.dayStr(deadline),
+            'grade': grade?.code,
+            'recurring': recurring,
+          }));
+      return d;
+    }
     demands.insert(0, d);
     final matching = offers.where((o) => matchScore(o, d) >= 60).length;
     _notify('Demande publiée', matching > 0 ? '$matching offre(s) correspondent déjà à votre besoin.' : 'Les producteurs de la zone sont alertés.', Icons.campaign);
@@ -456,12 +760,20 @@ class AppState extends ChangeNotifier {
   }
 
   void closeDemand(Demand d) {
+    if (api != null) {
+      _remote((a) => a.post('/demandes/${d.id}/fermer'));
+      return;
+    }
     demands.remove(d);
     notifyListeners();
   }
 
   /// PUT /commandes/{id}/reception : libère les fonds au producteur.
   void confirmReception(Order order, {int? rating, String? comment}) {
+    if (api != null) {
+      _remote((a) => a.post('/commandes/${order.id}/reception'));
+      return;
+    }
     order.move(OrderStatus.cloturee, 'Réception confirmée — ${fcfa(order.goodsAmount)} versés au producteur');
     order.buyerRating = rating;
     notifyListeners();
@@ -475,6 +787,10 @@ class AppState extends ChangeNotifier {
 
   /// POST /litiges : les fonds restent gelés.
   void openDispute(Order order, String reason) {
+    if (api != null) {
+      _remote((a) => a.post('/commandes/${order.id}/litige', {'reason': reason}));
+      return;
+    }
     order
       ..disputeReason = reason
       ..move(OrderStatus.enLitige, 'Litige ouvert : $reason');
@@ -483,6 +799,10 @@ class AppState extends ChangeNotifier {
   }
 
   void rate(Order order, int stars) {
+    if (api != null) {
+      _remote((a) => a.post('/commandes/${order.id}/note', {'stars': stars}));
+      return;
+    }
     if (order.buyer == me) {
       order.buyerRating = stars;
     } else {
@@ -493,7 +813,7 @@ class AppState extends ChangeNotifier {
 
   // ---------------------------------------------------------------- Transport et contrôle
 
-  List<AppUser> get transporters => data.transporters;
+  List<AppUser> get transporters => api != null ? _remoteTransporters : data.transporters;
 
   /// Missions visibles par le transporteur connecté : les siennes et celles
   /// qui ne sont encore attribuées à personne.
@@ -502,6 +822,10 @@ class AppState extends ChangeNotifier {
       .toList();
 
   void acceptMission(Mission m) {
+    if (api != null) {
+      _remote((a) => a.post('/missions/${m.id}/accepter'));
+      return;
+    }
     m.status = MissionStatus.acceptee;
     m.order.transporter = me;
     notifyListeners();
@@ -509,6 +833,10 @@ class AppState extends ChangeNotifier {
 
   /// Remise du lot au transporteur au point de collecte (scan de l'étiquette).
   void startMission(Mission m) {
+    if (api != null) {
+      _remote((a) => a.post('/collecte/commandes/${m.order.id}/remise'));
+      return;
+    }
     m.status = MissionStatus.enCours;
     if (m.order.status == OrderStatus.controleeConforme) {
       m.order.move(OrderStatus.enLivraison, 'Lot ${m.order.lotNumber ?? ''} remis à ${(m.order.transporter ?? me)!.displayName}');
@@ -529,6 +857,19 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  Future<bool> finishMissionAsync(Mission m, String code) async {
+    final a = api;
+    if (a == null) return finishMission(m, code);
+    try {
+      await a.post('/missions/${m.id}/livrer', {'code': code.replaceAll(' ', '')});
+      await refresh();
+      return true;
+    } catch (e) {
+      _report(e);
+      return false;
+    }
+  }
+
   /// Lots attendus ou présents au point de collecte.
   List<Order> get lotsToControl => orders
       .where((o) => o.status == OrderStatus.auPointCollecte || o.status == OrderStatus.enPreparation || o.status == OrderStatus.payeeSequestre)
@@ -543,6 +884,10 @@ class AppState extends ChangeNotifier {
 
   /// Réception d'un lot au point de collecte : étiquette numérotée.
   void receiveLot(Order order) {
+    if (api != null) {
+      _remote((a) => a.post('/collecte/commandes/${order.id}/reception'));
+      return;
+    }
     final d = order.collectionDay ?? DateTime.now();
     order.lotNumber ??= 'MIS-${d.day.toString().padLeft(2, '0')}${d.month.toString().padLeft(2, '0')}-${(_lotCounter++).toString().padLeft(3, '0')}';
     order.move(OrderStatus.auPointCollecte, 'Déposé au point de collecte de Missolé — étiquette ${order.lotNumber}');
@@ -552,6 +897,10 @@ class AppState extends ChangeNotifier {
   /// Contrôle qualité : pesée, grade et QR code de traçabilité.
   /// Un lot conforme crée une mission de livraison.
   void recordControl(Order order, {required double weightKg, required Grade grade, required bool conforme, String? note}) {
+    if (api != null) {
+      _remote((a) => a.post('/collecte/commandes/${order.id}/controle', {'weightKg': weightKg, 'grade': grade.code, 'conforme': conforme, 'note': note == null || note.isEmpty ? null : note}));
+      return;
+    }
     order
       ..weighedKg = weightKg
       ..grade = grade
@@ -583,11 +932,11 @@ class AppState extends ChangeNotifier {
   List<Order> get disputes => orders.where((o) => o.status == OrderStatus.enLitige).toList();
 
   /// Fonds actuellement bloqués sur la plateforme.
-  int get escrowTotal => orders
+  int get escrowTotal => _remoteEscrow ?? orders
       .where((o) => !o.status.isFinal && o.status != OrderStatus.enAttentePaiement)
       .fold(0, (s, o) => s + o.totalPaid);
 
-  int get commissionsTotal => orders
+  int get commissionsTotal => _remoteCommissions ?? orders
       .where((o) => o.status == OrderStatus.cloturee)
       .fold(0, (s, o) => s + o.commission);
 
@@ -596,6 +945,10 @@ class AppState extends ChangeNotifier {
       .toList();
 
   void assignMission(Mission m, AppUser transporter) {
+    if (api != null) {
+      _remote((a) => a.post('/admin/missions/${m.id}/attribuer', {'transporterId': transporter.id}));
+      return;
+    }
     m.order.transporter = transporter;
     m.status = MissionStatus.acceptee;
     notifyListeners();
@@ -603,6 +956,10 @@ class AppState extends ChangeNotifier {
 
   /// Décision sur un litige : remboursement, versement ou partage.
   void resolveDispute(Order order, {required double producerShare}) {
+    if (api != null) {
+      _remote((a) => a.post('/admin/litiges/${order.id}/decision', {'producerShare': producerShare}));
+      return;
+    }
     final pct = (producerShare * 100).round();
     if (pct == 0) {
       order.move(OrderStatus.remboursee, 'Décision MARCHE.CM : transformateur remboursé intégralement');
@@ -648,6 +1005,16 @@ class AppState extends ChangeNotifier {
       date: date,
       question: question,
     );
+    if (api != null) {
+      _remote((a) => a.post('/offres/${offer.id}/echanges', {
+            'kind': kind.name,
+            'price': price,
+            'quantity': quantity,
+            'date': date == null ? null : ApiMapper.dayStr(date),
+            'question': question,
+          }));
+      return r;
+    }
     requests.insert(0, r);
     notifyListeners();
     if (simulateReply) _simulateProducerReply(r);
@@ -656,6 +1023,10 @@ class AppState extends ChangeNotifier {
 
   /// PUT /echanges/{id} — réponse du producteur.
   void answerRequest(TradeRequest r, {required bool accept, int? counterPrice, String? answer}) {
+    if (api != null) {
+      _remote((a) => a.post('/echanges/${r.id}/reponse', {'accept': accept, 'counterPrice': counterPrice, 'answer': answer}));
+      return;
+    }
     r.answeredAt = DateTime.now();
     if (answer != null) {
       r
@@ -673,6 +1044,10 @@ class AppState extends ChangeNotifier {
 
   /// Le transformateur accepte ou refuse la contre-proposition.
   void answerCounter(TradeRequest r, {required bool accept}) {
+    if (api != null) {
+      _remote((a) => a.post('/echanges/${r.id}/contre-reponse', {'accept': accept}));
+      return;
+    }
     r
       ..status = accept ? RequestStatus.acceptee : RequestStatus.refusee
       ..answeredAt = DateTime.now();
@@ -705,6 +1080,10 @@ class AppState extends ChangeNotifier {
   }
 
   void markAllNotificationsRead() {
+    if (api != null) {
+      _remote((a) => a.post('/notifications/lues'));
+      return;
+    }
     for (final n in notifications) {
       n.read = true;
     }
@@ -715,6 +1094,8 @@ class AppState extends ChangeNotifier {
     data.notifications.putIfAbsent(role, () => []).insert(0, AppNotification(title: title, body: body, at: DateTime.now(), icon: icon, color: color));
   }
 }
+
+enum VerifyResult { invalid, needsProfile, ready }
 
 /// Donne accès à [AppState] dans l'arbre de widgets.
 class AppScope extends InheritedNotifier<AppState> {

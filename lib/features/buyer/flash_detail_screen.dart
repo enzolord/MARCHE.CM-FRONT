@@ -33,7 +33,8 @@ class _FlashDetailScreenState extends State<FlashDetailScreen> {
     final total = goods + (goods * 0.05).round() + state.estimateDelivery(lot.distanceKm, lot.quantity);
     final ok = await payWithMobileMoney(context, amount: total, operator: _payment, phone: state.me!.phone);
     if (!ok || !mounted) return;
-    final order = state.buyFlash(lot: lot, payment: _payment);
+    final order = await state.buyFlashAsync(lot: lot, payment: _payment);
+    if (order == null || !mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => OrderDetailScreen(order: order)));
   }
 

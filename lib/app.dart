@@ -7,6 +7,8 @@ import 'data/app_state.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/shell/home_shell.dart';
 
+final _messenger = GlobalKey<ScaffoldMessengerState>();
+
 class MarcheApp extends StatelessWidget {
   const MarcheApp({super.key, required this.state, this.startTab});
 
@@ -17,9 +19,13 @@ class MarcheApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    state.onMessage ??= (m) => _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
     return AppScope(
       state: state,
       child: MaterialApp(
+        scaffoldMessengerKey: _messenger,
         title: 'MARCHE.CM',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),

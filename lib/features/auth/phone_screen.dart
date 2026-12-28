@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_state.dart';
+import '../shell/home_shell.dart';
 import 'role_screen.dart';
 import 'splash_screen.dart';
 
@@ -128,9 +129,20 @@ class _OtpScreenState extends State<OtpScreen> {
     super.dispose();
   }
 
-  void _verify() {
+  bool _busy = false;
+
+  Future<void> _verify() async {
+    if (_busy) return;
     final state = AppScope.read(context);
-    if (state.verifyOtp(_code.text)) {
+    setState(() => _busy = true);
+    final result = await state.verify(_code.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == VerifyResult.ready) {
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const HomeShell()), (_) => false);
+      return;
+    }
+    if (result == VerifyResult.needsProfile) {
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const RoleScreen()));
       return;
     }
@@ -178,15 +190,20 @@ class _OtpScreenState extends State<OtpScreen> {
                         _tries = 0;
                         _error = null;
                         _start();
+                        final state = AppScope.read(context);
+                        state.requestOtp(state.pendingPhone);
                         toast(context, 'Nouveau code envoyé par SMS');
                       }),
                       child: const Text('Renvoyer le code'),
                     ),
             ),
             const SizedBox(height: 24),
-            FilledButton(onPressed: _code.text.length == 6 && _tries < 3 ? _verify : null, child: const Text('Valider')),
+            FilledButton(onPressed: _code.text.length == 6 && _tries < 3 && !_busy ? _verify : null, child: Text(_busy ? 'Vérification…' : 'Valider')),
             const SizedBox(height: 24),
-            const InfoBanner(icon: Icons.info_outline, text: 'Version de démonstration : saisissez n’importe quel code à 6 chiffres, par exemple 123456.'),
+            if (!AppScope.of(context).connected)
+              const InfoBanner(icon: Icons.info_outline, text: 'Version de démonstration : saisissez n’importe quel code à 6 chiffres, par exemple 123456.')
+            else if (AppScope.of(context).devCode != null)
+              InfoBanner(icon: Icons.info_outline, text: 'Serveur de démonstration : votre code est ${AppScope.of(context).devCode}.'),
           ],
         ),
       ),

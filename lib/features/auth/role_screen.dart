@@ -120,6 +120,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _rccm = TextEditingController();
   final _niu = TextEditingController();
   late String _region;
+  late String _quartier;
+  bool _saving = false;
   final Set<String> _products = {};
 
   @override
@@ -130,7 +132,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _company = TextEditingController(text: me.company ?? '');
     _city = TextEditingController(text: me.city);
     _region = me.region;
-    if (me.role.sells) _products.addAll(['tomate', 'plantain', 'piment']);
+    _quartier = me.quartier ?? Catalog.quartiers.first;
+    if (me.role.sells) _products.addAll(['manioc', 'plantain', 'huile']);
   }
 
   @override
@@ -141,10 +144,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     super.dispose();
   }
 
-  void _finish() {
+  Future<void> _finish() async {
     if (!_form.currentState!.validate()) return;
     final state = AppScope.read(context);
-    state.updateProfile(name: _name.text.trim(), city: _city.text.trim(), region: _region, company: _company.text);
+    setState(() => _saving = true);
+    final ok = await state.updateProfile(name: _name.text.trim(), city: _city.text.trim(), region: _region, company: _company.text, quartier: _quartier);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!ok) return;
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const HomeShell()), (_) => false);
     if (state.role == Role.transformateur && _rccm.text.isNotEmpty) {
       toast(context, 'Documents envoyés : vérification sous 24 h');
@@ -205,6 +212,15 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               ),
             ],
             if (role == Role.transformateur) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _quartier,
+                decoration: const InputDecoration(labelText: 'Quartier de livraison (Douala)', prefixIcon: Icon(Icons.local_shipping_outlined)),
+                items: [for (final q in Catalog.quartiers) DropdownMenuItem(value: q, child: Text(q))],
+                onChanged: (v) => setState(() => _quartier = v ?? _quartier),
+              ),
+              const SizedBox(height: 4),
+              const Text('Visible seulement par le transporteur. Le producteur ne voit que « Douala ».', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SectionTitle('Vérification de l’entreprise', padding: EdgeInsets.fromLTRB(0, 20, 0, 8)),
               TextFormField(controller: _rccm, decoration: const InputDecoration(labelText: 'Numéro RCCM')),
               const SizedBox(height: 12),
@@ -216,7 +232,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               ),
             ],
             const SizedBox(height: 28),
-            FilledButton(onPressed: _finish, child: const Text('Accéder à mon espace')),
+            FilledButton(onPressed: _saving ? null : _finish, child: Text(_saving ? 'Enregistrement…' : 'Accéder à mon espace')),
           ],
         ),
       ),

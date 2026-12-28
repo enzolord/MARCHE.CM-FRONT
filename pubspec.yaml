@@ -1,7 +1,7 @@
 name: marche_cm
 description: "MARCHE.CM — mise en relation entre producteurs agricoles et transformateurs agroalimentaires au Cameroun."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.8.0
@@ -14,6 +14,8 @@ dependencies:
   # Composants Material et Cupertino, sortis du SDK depuis Flutter 3.47.
   material_ui: ^1.11.1
   cupertino_ui: ^1.1.7
+  # Appels à l'API NestJS (mode connecté, voir lib/data/api_client.dart).
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:

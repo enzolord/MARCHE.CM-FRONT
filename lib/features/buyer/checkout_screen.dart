@@ -56,7 +56,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final state = AppScope.read(context);
     final ok = await payWithMobileMoney(context, amount: total, operator: _payment, phone: state.me!.phone);
     if (!ok || !mounted) return;
-    final order = state.placeOrder(offer: widget.offer, quantity: _q, payment: _payment, deliveryCity: 'Douala', withDelivery: _delivery, collectionDay: _day, quartier: _quartier);
+    final order = await state.placeOrderAsync(offer: widget.offer, quantity: _q, payment: _payment, withDelivery: _delivery, collectionDay: _day, quartier: _quartier);
+    if (order == null || !mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => OrderDetailScreen(order: order)));
   }
 

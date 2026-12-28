@@ -91,8 +91,8 @@ class ProfileScreen extends StatelessWidget {
             _Item(Icons.shield_outlined, 'Charte de confiance', () => _charter(context)),
             _Item(Icons.help_outline, 'Aide et assistance', () => toast(context, 'Assistance : 6 99 00 00 00 (démo)')),
           ]),
-          const SectionTitle('Démonstration'),
-          _Group(children: [
+          if (!state.connected) const SectionTitle('Démonstration'),
+          if (!state.connected) _Group(children: [
             for (final r in Role.values)
               if (r != role)
                 _Item(r.icon, 'Passer à l’espace ${r.label}', () {

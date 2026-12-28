@@ -323,7 +323,7 @@ class _Actions extends StatelessWidget {
       OrderStatus.enLitige => ('MARCHE.CM tranche (partage)', () => state.resolveDispute(order, producerShare: 0.9)),
       _ => null,
     };
-    if (next != null) {
+    if (next != null && !state.connected) {
       buttons.add(TextButton.icon(
         onPressed: next.$2,
         icon: const Icon(Icons.fast_forward, size: 18),

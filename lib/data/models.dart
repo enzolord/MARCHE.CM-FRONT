@@ -340,6 +340,7 @@ class Order {
     this.deliveryAddress,
     this.lotNumber,
     this.deliveryCode = '000000',
+    this.number,
     DateTime? createdAt,
   })  : createdAt = createdAt ?? DateTime.now(),
         history = history ?? [];
@@ -377,7 +378,10 @@ class Order {
 
   /// Code à 6 chiffres donné par le transformateur au transporteur à la
   /// réception : sa saisie prouve la livraison.
-  final String deliveryCode;
+  String deliveryCode;
+
+  /// Numéro attribué par l'API (#C1045).
+  String? number;
   final DateTime createdAt;
 
   OrderStatus get status =>
@@ -392,7 +396,7 @@ class Order {
   /// Total payé par le transformateur.
   int get totalPaid => goodsAmount + commission + deliveryFee;
 
-  String get shortId => '#${id.toUpperCase()}';
+  String get shortId => number ?? '#${id.toUpperCase()}';
 
   void move(OrderStatus status, [String? note]) =>
       history.add(StatusEvent(status, DateTime.now(), note));

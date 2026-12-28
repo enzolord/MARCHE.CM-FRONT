@@ -17,27 +17,31 @@ class DisputeScreen extends StatefulWidget {
 }
 
 class _DisputeScreenState extends State<DisputeScreen> {
-  static const _reasons = ['Quantité manquante', 'Qualité non conforme', 'Produit abîmé', 'Retard de livraison', 'Autre'];
+  // Mêmes motifs que l'API (pas de texte libre).
+  static const _reasons = [
+    'Poids inférieur à la pesée de Missolé',
+    'Produit abîmé à la livraison',
+    'Produit différent de la commande',
+    'Livraison incomplète',
+    'Retard important',
+  ];
   String? _reason;
-  final _details = TextEditingController();
   int _photos = 0;
 
   @override
   void dispose() {
-    _details.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     final state = AppScope.read(context);
-    final text = _details.text.trim();
-    state.openDispute(widget.order, text.isEmpty ? _reason! : '$_reason — $text');
+    state.openDispute(widget.order, _reason!);
     await showSuccess(
       context,
       icon: Icons.gavel,
       color: AppColors.red,
       title: 'Litige enregistré',
-      message: 'Les fonds restent bloqués. Un administrateur examine le contrôle qualité, vos photos et la réponse du producteur, puis décide sous 48 h.',
+      message: 'Les fonds restent bloqués. L’équipe MARCHE.CM compare vos photos avec la pesée et les photos du point de collecte, puis décide sous 48 h.',
     );
     if (mounted) Navigator.pop(context);
   }
@@ -62,12 +66,6 @@ class _DisputeScreenState extends State<DisputeScreen> {
             children: [
               for (final r in _reasons) ChoiceChip(label: Text(r), selected: _reason == r, onSelected: (_) => setState(() => _reason = r)),
             ],
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _details,
-            maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Décrivez ce que vous avez constaté', alignLabelWithHint: true),
           ),
           const SizedBox(height: 20),
           const Text('Photos (fortement recommandé)', style: TextStyle(fontWeight: FontWeight.w700)),

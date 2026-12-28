@@ -169,9 +169,11 @@ Future<void> _deliver(BuildContext context, AppState state, Mission m) async {
     builder: (_) => const _CodeSheet(),
   );
   if (code == null || !context.mounted) return;
-  if (state.finishMission(m, code)) {
+  final ok = await state.finishMissionAsync(m, code);
+  if (!context.mounted) return;
+  if (ok) {
     await showSuccess(context, title: 'Livraison validée', message: 'Le code est bon. ${fcfa(m.fee)} seront versés sur votre compte Mobile Money.');
-  } else {
+  } else if (!state.connected) {
     toast(context, 'Code incorrect. Demandez au transformateur le code affiché dans son application.');
   }
 }
