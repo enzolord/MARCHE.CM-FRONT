@@ -1,0 +1,22 @@
+
+::group::✅ Passing tests
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Vente Flash le prix part du prix initial
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Vente Flash le prix baisse par paliers de 6 h
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Vente Flash le prix ne passe jamais sous le plancher
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Commande et séquestre le transformateur paie la commission, le producteur reçoit 100 %
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Commande et séquestre la confirmation de réception clôture la commande
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Commande et séquestre un lot non conforme est remboursé
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: le score de mise en relation favorise les offres proches et moins chères
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Modèle intermédié producteur et transformateur ne voient que des codes
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Modèle intermédié les jours de collecte sont le mardi et le vendredi, commande la veille avant 18 h
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Modèle intermédié une contre-offre acceptée fixe le prix de la commande
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Modèle intermédié la livraison exige le code de réception du transformateur
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Modèle intermédié un lot contrôlé conforme crée une mission au départ de Missolé
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/app_state_test.dart: Modèle intermédié l’équipe MARCHE.CM tranche un litige
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/widget_test.dart: le démarrage mène à la présentation
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/widget_test.dart: espace producteur
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/widget_test.dart: espace transformateur
+✅ /home/runner/work/MARCHE.CM-FRONT/MARCHE.CM-FRONT/test/widget_test.dart: espaces transporteur et agent
+::endgroup::
+
+🎉 17 tests passed.
